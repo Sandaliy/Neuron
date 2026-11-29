@@ -110,11 +110,11 @@ export function PracticeEntry({
       {!summary.error && (
         <div className="flex flex-col gap-8" aria-busy={summary.pending || undefined}>
           <Progress value={known} max={total} label={t('practice.knownProgress')} />
-          {(!total || remaining) && (
-            <p className="text-13 text-secondary tabular-nums">
-              {total ? remaining : t(summary.pending ? 'common.loading' : 'practice.notStarted')}
-            </p>
-          )}
+          <p className="h-20 truncate text-13 text-secondary tabular-nums">
+            {total
+              ? remaining || t('practice.cleared')
+              : t(summary.pending ? 'common.loading' : 'practice.notStarted')}
+          </p>
         </div>
       )}
       <div className="flex flex-col gap-8">

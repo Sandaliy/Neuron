@@ -33,7 +33,11 @@ const RecoveryScreen = lazy(async () => {
 
   return { default: screen.RecoveryScreen };
 });
-const SignInScreen = lazyRouteComponent(() => import('./features/auth/sign-in'), 'SignInScreen');
+const SignInScreen = lazy(async () => {
+  const screen = await import('./features/auth/sign-in');
+
+  return { default: screen.SignInScreen };
+});
 const SignUpScreen = lazyRouteComponent(() => import('./features/auth/sign-up'), 'SignUpScreen');
 const TwoFactorScreen = lazy(async () => {
   const screen = await import('./features/auth/two-factor');
