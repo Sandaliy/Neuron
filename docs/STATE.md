@@ -4,8 +4,7 @@ Where the project stands now, short enough to read at the start of every session
 and in the domain documents; this file says what is true today and what is next. Rewrite a section when
 it stops being true instead of appending to it.
 
-Last updated: 2026-11-12 (Deck languages required on new Decks; new logo #102; production at
-`neuron-learn.vercel.app`).
+Last updated: 2026-11-29 (Rising dots logo, PR #102, based on `4c009f0`).
 
 ## Release
 
@@ -139,11 +138,9 @@ and the preview pattern, so both addresses sign in. An installed iPhone app belo
 was installed from: its downloads and unsent offline work stay there, so the owner moves once nothing
 is waiting in Settings > Offline & sync. No redirect from the old address until then.
 
-In progress, each on its own branch and each waiting for owner approval before anything visible
-merges: the "Rising dots" logo with app icons and refreshed README images; plainer Offline & sync
-and Export copy in Settings, then the wider Import screen (keeping progress, retry, recovery, Undo and
-offline drafts). Deck languages, the prerequisite for additional translations in `ROADMAP.md`, is
-merged (see Release).
+Settings has simpler Offline & sync and Export copy (#104). The revised Import screen (#105)
+awaits owner review. Its draft, duplicate check, progress, retry and Undo behavior stay in place.
+Deck languages (#103) meets the prerequisite for additional translations in `ROADMAP.md`.
 
 The release backlog is integrated: Session recovery (#94), Progressive directions (#86), Slipping
 Cards (#87), Account export (#71) and Import hardening (#74) are on protected `main`, deployed, with

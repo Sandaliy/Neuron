@@ -18,6 +18,7 @@ export async function builtShell(pathname: string): Promise<Response> {
     [
       '/sw.js',
       '/manifest.webmanifest',
+      '/icon.svg',
       '/favicon.svg',
       '/apple-touch-icon.png',
       '/icon-192.png',

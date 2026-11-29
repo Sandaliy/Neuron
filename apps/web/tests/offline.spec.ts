@@ -494,6 +494,7 @@ for (const [interrupted, onlineHint, stalled] of [
         [
           '/sw.js',
           '/manifest.webmanifest',
+          '/icon.svg',
           '/favicon.svg',
           '/apple-touch-icon.png',
           '/icon-192.png',
@@ -1658,6 +1659,7 @@ test('offline PWA shell reload and reopening retain collection; API responses ar
       [
         '/sw.js',
         '/manifest.webmanifest',
+        '/icon.svg',
         '/favicon.svg',
         '/apple-touch-icon.png',
         '/icon-192.png',
@@ -1820,6 +1822,8 @@ test('offline PWA shell reload and reopening retain collection; API responses ar
     );
     expect(cached).toContain('/index.html');
     expect(cached).toContain('/manifest.webmanifest');
+    expect(cached).toContain('/favicon.svg');
+    expect(cached).toContain('/apple-touch-icon.png');
     expect(cached.some((path) => path.startsWith('/api'))).toBe(false);
   } finally {
     await context.close();
