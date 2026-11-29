@@ -864,10 +864,9 @@ available in the action menu, rather than repeated on every row.
 Under Panels and cards glass, Decks use translucent floating tint and a glass rim over one stationary
 blurred canvas plane shared by the Library. Folders share that plane with a denser translucent tint
 and a restrained upper structural edge, preserving their filled icon shell and semibold hierarchy.
-The plane also backs the gaps between
-rows; individual rows do not blur moving content independently. This deliberate rendering trade-off
-avoids per-row compositing: ten visible independent filters measured 31.3 fps at 4× CPU slowdown;
-the shared plane measured 59.0 fps for 500 Decks under the unchanged 55 fps budget. Panels only
+The plane covers the content column, including the gaps between rows. Individual rows share its blur.
+Ten visible independent filters measured 31.3 fps at 4× CPU slowdown. The shared plane measured
+59.0 fps for 500 Decks against a 55 fps budget. Panels only
 and glass-off retain opaque collection surfaces. Device effect limits still control the shared blur and saturation.
 
 Destination and Study scope pickers reuse these identities on compact 56px surfaces with indentation

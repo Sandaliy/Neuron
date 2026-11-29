@@ -111,7 +111,7 @@ export function Shell() {
     });
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex min-h-dvh flex-col [--shell-width:720px]">
       <div aria-hidden="true" data-safe-area-cover="" />
       <div aria-hidden="true" data-collection-backdrop="" />
       {/*
@@ -125,7 +125,7 @@ export function Shell() {
         key={match?.pathname}
         data-shell-content=""
         data-arrival={arrival.kind}
-        className="relative z-10 mx-auto w-full max-w-[720px] grow px-20 pt-[calc(var(--safe-top)+12px)] pb-[calc(var(--safe-bottom)+var(--bar-height)+40px+var(--keyboard-inset))] transition-none sm:pt-[calc(var(--safe-top)+24px)]"
+        className="relative z-10 mx-auto w-full max-w-[var(--shell-width)] grow px-20 pt-[calc(var(--safe-top)+12px)] pb-[calc(var(--safe-bottom)+var(--bar-height)+40px+var(--keyboard-inset))] transition-none sm:pt-[calc(var(--safe-top)+24px)]"
       >
         <Suspense
           fallback={

@@ -1614,6 +1614,8 @@
     display: block;
     position: fixed;
     inset: 0;
+    max-inline-size: var(--shell-width);
+    margin-inline: auto;
     -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat));
     backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat));
     pointer-events: none;
