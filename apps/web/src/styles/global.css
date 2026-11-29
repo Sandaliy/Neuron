@@ -1425,7 +1425,7 @@
     padding-bottom: calc(var(--safe-bottom) + var(--u-2));
   }
 }
-body:has([data-learning-screen]) [data-g='tabbar'] {
+[data-shell-content]:has([data-learning-screen]) + [data-g='tabbar'] {
   visibility: hidden;
   opacity: 0;
   pointer-events: none;
