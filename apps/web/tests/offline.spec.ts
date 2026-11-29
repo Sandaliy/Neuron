@@ -491,9 +491,15 @@ for (const [interrupted, onlineHint, stalled] of [
       }
       const asset =
         pathname.startsWith('/assets/') ||
-        ['/sw.js', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png'].includes(
-          pathname,
-        )
+        [
+          '/sw.js',
+          '/manifest.webmanifest',
+          '/icon.svg',
+          '/favicon.svg',
+          '/apple-touch-icon.png',
+          '/icon-192.png',
+          '/icon-512.png',
+        ].includes(pathname)
           ? pathname.slice(1)
           : 'index.html';
       try {
@@ -1650,9 +1656,15 @@ test('offline PWA shell reload and reopening retain collection; API responses ar
     }
     const asset =
       url.pathname.startsWith('/assets/') ||
-      ['/sw.js', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png'].includes(
-        url.pathname,
-      )
+      [
+        '/sw.js',
+        '/manifest.webmanifest',
+        '/icon.svg',
+        '/favicon.svg',
+        '/apple-touch-icon.png',
+        '/icon-192.png',
+        '/icon-512.png',
+      ].includes(url.pathname)
         ? url.pathname.slice(1)
         : 'index.html';
     try {
@@ -1810,6 +1822,8 @@ test('offline PWA shell reload and reopening retain collection; API responses ar
     );
     expect(cached).toContain('/index.html');
     expect(cached).toContain('/manifest.webmanifest');
+    expect(cached).toContain('/favicon.svg');
+    expect(cached).toContain('/apple-touch-icon.png');
     expect(cached.some((path) => path.startsWith('/api'))).toBe(false);
   } finally {
     await context.close();

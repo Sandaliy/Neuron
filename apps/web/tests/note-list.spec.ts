@@ -443,7 +443,7 @@ test('source filtering and card summaries stay bounded', async ({ page }) => {
   await expect.poll(() => requests.at(-1)?.searchParams.get('search')).toBe('beta');
   expect(requests.at(-1)?.searchParams.get('source')).toBe('Import B');
 
-  await page.getByRole('button', { name: /^Clear/ }).click();
+  await page.getByRole('button', { name: 'Clear the filters', exact: true }).first().click();
   await expect(alphaRow).toBeVisible();
   await expect(source).toHaveValue('');
   expect(requests.some((request) => request.searchParams.get('source') === null)).toBe(true);
@@ -634,7 +634,7 @@ test('Find Notes stays usable during slow and empty searches and supports the ph
   await page.keyboard.press('Tab');
   await expect(page.getByRole('combobox', { name: 'Order' })).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.getByRole('button', { name: /^Clear/ }).click();
+  await page.getByRole('button', { name: 'Clear the filters', exact: true }).first().click();
   await expect(search).toHaveValue('');
   await expect(page.getByRole('button', { name: /^Wort 1 word 1/ })).toBeVisible();
 });
