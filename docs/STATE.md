@@ -4,7 +4,7 @@ Where the project stands now, short enough to read at the start of every session
 and in the domain documents; this file says what is true today and what is next. Rewrite a section when
 it stops being true instead of appending to it.
 
-Last updated: 2026-11-29 (Rising dots logo, PR #102, based on `4c009f0`).
+Last updated: 2026-11-29 (Import screen, PR #105, based on `28816bc`).
 
 ## Release
 
@@ -138,9 +138,10 @@ and the preview pattern, so both addresses sign in. An installed iPhone app belo
 was installed from: its downloads and unsent offline work stay there, so the owner moves once nothing
 is waiting in Settings > Offline & sync. No redirect from the old address until then.
 
-Settings has simpler Offline & sync and Export copy (#104). The revised Import screen (#105)
-awaits owner review. Its draft, duplicate check, progress, retry and Undo behavior stay in place.
-Deck languages (#103) meets the prerequisite for additional translations in `ROADMAP.md`.
+Settings has simpler Offline & sync and Export copy (#104). Import (#105) groups source controls,
+summarizes the duplicate check, explains paused progress, and gives Undo its own place. Check both
+screens on the installed iPhone. Deck languages (#103) meets the prerequisite for additional
+translations in `ROADMAP.md`.
 
 The release backlog is integrated: Session recovery (#94), Progressive directions (#86), Slipping
 Cards (#87), Account export (#71) and Import hardening (#74) are on protected `main`, deployed, with

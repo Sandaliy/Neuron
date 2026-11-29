@@ -116,6 +116,7 @@ test.describe('the deck language dialogs, on a phone', () => {
         });
         visualViewport!.dispatchEvent(new Event('resize'));
       });
+      await expect(page.locator('html')).toHaveAttribute('data-keyboard', 'open');
       const band = 812 - 336;
       for (const part of [name, dialog.getByRole('button', { name: 'Create', exact: true })]) {
         const box = await part.boundingBox();

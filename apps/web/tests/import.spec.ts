@@ -1,7 +1,5 @@
 const locale = 'en';
-import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
-import path from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
@@ -11,6 +9,7 @@ import {
   useFixtures as installBaseFixtures,
   usePreferences as installPreferences,
 } from './fixtures';
+import { builtShell } from './live-shell';
 
 import type { ImportDraft } from '../src/features/import/import-drafts';
 import type { Page } from '@playwright/test';
@@ -1764,33 +1763,9 @@ test('cached PWA reopens an Import draft after the actual HTTP origin stops', as
       );
       return;
     }
-    const asset =
-      url.pathname.startsWith('/assets/') ||
-      ['/sw.js', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png'].includes(
-        url.pathname,
-      )
-        ? url.pathname.slice(1)
-        : 'index.html';
-    try {
-      response.setHeader(
-        'Content-Type',
-        asset.endsWith('.js')
-          ? 'application/javascript'
-          : asset.endsWith('.css')
-            ? 'text/css'
-            : asset.endsWith('.png')
-              ? 'image/png'
-              : asset.endsWith('.svg')
-                ? 'image/svg+xml'
-                : asset.endsWith('.webmanifest')
-                  ? 'application/manifest+json'
-                  : 'text/html',
-      );
-      response.end(await readFile(path.join(process.cwd(), 'dist', asset)));
-    } catch {
-      response.writeHead(404);
-      response.end();
-    }
+    const shell = await builtShell(url.pathname);
+    response.writeHead(shell.status, Object.fromEntries(shell.headers));
+    response.end(Buffer.from(await shell.arrayBuffer()));
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
