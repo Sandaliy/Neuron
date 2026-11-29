@@ -201,7 +201,8 @@ for (const storedLocale of ['en', 'ru'] as const) {
       .click();
     await page
       .getByRole('button', {
-        name: locale === 'en' ? /^Cards from/ : /^Карточки первой/,
+        name: locale === 'en' ? 'Preview the cards' : 'Посмотреть карточки',
+        exact: true,
         expanded: false,
       })
       .click();
