@@ -171,6 +171,8 @@ for (const language of ['de', 'en'] as const) {
 
 async function dragWithMouse(page: Page, name: string, targetId: string) {
   const handle = page.getByRole('button', { name, exact: true });
+  // Wait for hit testing to settle before taking raw pointer coordinates.
+  await handle.click({ trial: true });
   const start = (await handle.boundingBox())!;
   await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
   await page.mouse.down();

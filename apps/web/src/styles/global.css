@@ -344,9 +344,8 @@
    * ============================================================ GLASS
    *
    * One implementation, four ingredients: a translucent tint, a backdrop blur, a
-   * hairline border, and light gathering at the edge. Glass says one thing, that
-   * this surface is above the content, so only floating layers carry it. Nothing
-   * in the content flow is ever glass.
+   * hairline border, and light gathering at the edge. The scope setting
+   * determines whether content cards and rows share the effect.
    *
    * The fallback is the declared background, so a browser without
    * `backdrop-filter`, or a person who turned the effect off, gets the same
@@ -513,11 +512,9 @@
   /*
    * Glass scope: which layers the effect reaches.
    *
-   * `floating` is the default and the rule the system is designed around:
-   * nothing in the content flow is glass, so cards and rows are opaque and cost
-   * nothing per frame. `all` carries it onto them as well, which is the setting
-   * a person can turn on to see the difference and, on a long list, to feel the
-   * cost of it. The frame rate watchdog is what catches the second case.
+   * Panels only keeps cards and rows opaque. Panels and cards adds the
+   * effect to content surfaces. The frame-rate watchdog caps the level
+   * when a device has trouble scrolling.
    *
    * Last in the section, after the level rules, on purpose. A card outside the
    * scope is not a glass layer that has been switched off, it is a card, so it
@@ -1605,14 +1602,15 @@ body:has([data-learning-screen]) [data-g='tabbar'] {
   }
 }
 @supports ((-webkit-backdrop-filter: blur(2px)) or (backdrop-filter: blur(2px))) {
-  /* One stationary shell plane backs translucent collections and learning.
-   * Independent moving backdrop filters repeatedly filter changing rectangles. */
+  /* One stationary plane backs translucent collections and learning. Scope
+   * the selector to its own shell so disclosure updates stay local. */
   [data-collection-backdrop] {
     display: none;
   }
   [data-gscope='all']:not([data-glass='off'])
-    body:has([data-library-view], [data-learning-screen], [data-today-view])
-    [data-collection-backdrop] {
+    [data-collection-backdrop]:has(
+      + [data-shell-content] :is([data-library-view], [data-learning-screen], [data-today-view])
+    ) {
     display: block;
     position: fixed;
     inset: 0;
