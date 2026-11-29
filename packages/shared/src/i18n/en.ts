@@ -1088,7 +1088,7 @@ export const en = {
     'This import was undone or conflicts with other work. Your saved import is kept. Check the destination before continuing.',
   'import.progress': '{done} of {total}',
   'import.merging': 'Merging into the notes you already have',
-  'import.failed': 'The notes sent so far are saved. Continue to send the rest.',
+  'import.failed': 'Notes already saved stay in this Deck. Continue to finish the import.',
   'import.resume': 'Continue import',
   'import.doneTitle': 'Import complete',
   'import.doneMerged': 'Existing notes filled in: {count}.',

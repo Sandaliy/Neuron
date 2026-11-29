@@ -343,6 +343,7 @@ test('lost chunk response resumes with the original IDs and does not duplicate r
   );
   await page.getByRole('button', { name: 'Preview import' }).click();
   await page.getByRole('button', { name: /^Import 2/ }).click();
+  await expect(page.getByText('Import paused', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Continue import' }).click();
   await expect(page.getByText('Import complete', { exact: true })).toBeVisible();
   expect(attempts).toHaveLength(2);
@@ -1384,7 +1385,7 @@ test('a 5,000-row offline file stays durable while the preview remains bounded',
     buffer: Buffer.from(raw),
   });
   await page.getByRole('button', { name: 'Preview import', exact: true }).click();
-  await expect(page.locator('[data-metric="rows"]')).toHaveText(/^5000\s*rows read$/);
+  await expect(page.locator('[data-metric="rows"]')).toHaveText('5000 rows read');
   await expect(page.locator('[data-import-row]')).toHaveCount(200);
   await page.getByRole('button', { name: 'Save draft', exact: true }).click();
   await expect(page.getByText(/^Draft saved on this device/)).toBeVisible();
@@ -1397,22 +1398,22 @@ test('reconnection checks authoritative duplicates and checks again immediately 
   const fixture = await installOfflineImportFixtures(page);
   let checks = 0;
   let applied = 0;
+  let duplicateExists = false;
   await page.route('**/api/notes/duplicates', (route) => {
     checks++;
     return route.fulfill({
       json: {
-        matches:
-          checks === 1
-            ? []
-            : [
-                {
-                  term: 'fresh',
-                  noteId: offlineNoteId,
-                  noteType: 'vocab',
-                  deckId: offlineDeckId,
-                  written: 'fresh',
-                },
-              ],
+        matches: duplicateExists
+          ? [
+              {
+                term: 'fresh',
+                noteId: offlineNoteId,
+                noteType: 'vocab',
+                deckId: offlineDeckId,
+                written: 'fresh',
+              },
+            ]
+          : [],
       },
     });
   });
@@ -1423,11 +1424,17 @@ test('reconnection checks authoritative duplicates and checks again immediately 
   await fixture.disconnect();
   await page.locator('textarea').fill('fresh — meaning');
   await page.getByRole('button', { name: 'Preview import', exact: true }).click();
+  await expect(page.getByText(/^Checked only against this device/)).toBeVisible();
   expect(checks).toBe(0);
   await fixture.reconnect();
   await expect(page.getByText(/^Checked for duplicates in your Library/)).toBeVisible();
-  await page.getByRole('button', { name: /^Import 1/ }).click();
+  const apply = page.getByRole('button', { name: /^Import 1/ });
+  await expect(apply).toBeEnabled();
+  const previewChecks = checks;
+  duplicateExists = true;
+  await apply.click();
   await expect(page.getByText(/^Your Library changed/)).toBeVisible();
+  expect(checks).toBeGreaterThan(previewChecks);
   expect(applied).toBe(0);
   await page.getByLabel('When a note already exists', { exact: true }).selectOption('create');
   await page.getByRole('button', { name: /^Import 1/ }).click();

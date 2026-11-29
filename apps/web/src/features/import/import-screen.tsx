@@ -246,6 +246,7 @@ function ImportEditor({
   >();
 
   const tree = decks.data ?? [];
+  const destinationDeck = deck === '' ? undefined : findDeck(tree, deck);
   const chosenFormat = useMemo(() => format || detectFormat(raw), [format, raw]);
 
   async function chooseDraft(next?: ImportDraft, separate = false) {
@@ -838,7 +839,7 @@ function ImportEditor({
                   stage.merged) /
                 Math.max(1, stage.attempt.create.length + stage.attempt.merge.length)
               }
-              label={t('import.importing')}
+              label={t(stage.failed ? 'import.pausedTitle' : 'import.importing')}
             />
 
             <p className="text-13 text-tertiary" data-numeric="">
@@ -852,9 +853,7 @@ function ImportEditor({
 
             {stage.failed ? (
               <>
-                <p className="text-14 leading-body text-secondary">
-                  {t('import.failed', { done: stage.done, total: stage.total })}
-                </p>
+                <p className="text-14 leading-body text-secondary">{t('import.failed')}</p>
                 {failure instanceof ApiFailure ||
                 (failure instanceof Error && failure.message === 'import_reconciliation') ? (
                   <p role="alert" className="text-14 leading-body text-error">
@@ -905,8 +904,8 @@ function ImportEditor({
                   })
                 }
               >
-                {findDeck(tree, deck)
-                  ? t('import.openNamedDeck', { deck: findDeck(tree, deck)!.name })
+                {destinationDeck
+                  ? t('import.openNamedDeck', { deck: destinationDeck.name })
                   : t('import.openDeck')}
               </Button>
 
@@ -952,12 +951,7 @@ function ImportEditor({
           />
         ) : undefined}
       </fieldset>
-      <PromptDialog
-        open={prompt}
-        onOpenChange={setPrompt}
-        deck={deck === '' ? undefined : findDeck(tree, deck)}
-        decks={tree}
-      />
+      <PromptDialog open={prompt} onOpenChange={setPrompt} deck={destinationDeck} decks={tree} />
 
       {draft.navigation.status === 'blocked' ? (
         <Dialog
@@ -1123,9 +1117,9 @@ function Preview({
             ] as const
           ).map(([key, count]) => (
             <span key={key} data-metric={key.slice('import.metric.'.length)}>
-              <span data-numeric="" className="mr-4 text-15 text-primary">
+              <span data-numeric="" className="text-15 text-primary">
                 {count}
-              </span>
+              </span>{' '}
               {t(key)}
             </span>
           ))}
