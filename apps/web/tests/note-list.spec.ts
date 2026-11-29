@@ -162,6 +162,55 @@ async function installCategoriesFixture(page: Page) {
   return { notes, requests };
 }
 
+test('equal tags open separate language-scoped Note lists', async ({ page }, info) => {
+  const decks = manyDecks(2).map((deck, index) => ({
+    ...deck,
+    settings: { targetLanguage: index === 0 ? 'de' : 'en' },
+  }));
+  const notes = manyNotes(2).map((note, index) => ({
+    ...note,
+    deckId: decks[index]!.id,
+    tags: ['B1', 'Practice'],
+  }));
+  const scoped = (url: string) => {
+    const language = new URL(url).searchParams.get('tagLanguage');
+    return notes.filter((note) =>
+      decks.some((deck) => deck.settings.targetLanguage === language && deck.id === note.deckId),
+    );
+  };
+  await installPreferences(page, { locale: 'en', theme: 'dark' });
+  await installFixtures(page, { decks, notes: [] });
+  await page.route('**/api/notes/categories?*', (route) => {
+    const items = scoped(route.request().url()).flatMap(({ tags }) =>
+      tags.map((value) => ({ value, count: 1 })),
+    );
+    return route.fulfill({ json: { items, total: items.length } });
+  });
+  await page.route('**/api/notes?*', (route) =>
+    route.fulfill({ json: { items: scoped(route.request().url()) } }),
+  );
+  await page.goto('/library/categories');
+  const language = page.getByRole('combobox', { name: 'Language being learned' });
+  const b1 = page.getByRole('button', { name: 'B1 Notes: 1', exact: true });
+  await expect(language).toHaveValue('de');
+  await expect(b1).toBeVisible();
+  const divider = page.locator('[data-category-value="B1"][data-row-divider]');
+  await expect
+    .poll(() => divider.evaluate((row) => getComputedStyle(row, '::after').width))
+    .toMatch(/^[1-9]/);
+  await page.screenshot({ path: info.outputPath('tags-by-language.png'), animations: 'disabled' });
+  await b1.click();
+  await expect(page.getByText('German', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Wort 1 word 1/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Wort 2 word 2/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Tags & Sources', exact: true }).click();
+  await language.selectOption('en');
+  await b1.click();
+  await expect(page.getByText('English', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Wort 2 word 2/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Wort 1 word 1/ })).toHaveCount(0);
+});
+
 test('Tags & Sources opens exact Note filters and preserves search, sort and Back state', async ({
   page,
 }, info) => {

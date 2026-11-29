@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { LANGUAGE_CODES } from '../languages.js';
 import { isRecentNoteSort, readRecentNoteCursor } from '../note-recency.js';
 import { noteStatusSchema, noteTypeSchema } from '../note-types.js';
 import { triageMarkSchema } from '../triage.js';
@@ -98,6 +99,10 @@ export const MAX_NOTE_PAGE_SIZE = 1000;
 
 export const noteLimitSchema = z.coerce.number().int().min(1).max(MAX_NOTE_PAGE_SIZE);
 
+/** No inherited Deck language. Omitting the parameter keeps the legacy unscoped read. */
+export const noteTagLanguageSchema = z.enum([...LANGUAGE_CODES, 'unset']);
+export type NoteTagLanguage = z.infer<typeof noteTagLanguageSchema>;
+
 export const listNotesSchema = z
   .strictObject({
     deckId: idSchema.optional(),
@@ -108,6 +113,7 @@ export const listNotesSchema = z
       .transform((value) => value === 'true'),
     status: noteStatusSchema.optional(),
     tag: z.string().min(1).max(60).optional(),
+    tagLanguage: noteTagLanguageSchema.optional(),
     /** Where the notes came from, as it was recorded on the import. */
     source: z.string().min(1).max(200).optional(),
     /** Notes that have at least one card in this state. */
@@ -129,12 +135,18 @@ export const listNotesSchema = z
   });
 
 /** Read-only discovery of exact saved metadata, bounded independently of Note pages. */
-export const noteCategoryQuerySchema = z.strictObject({
-  kind: z.enum(['tag', 'source']),
-  search: z.string().trim().max(100).optional(),
-  cursor: z.string().min(1).max(200).optional(),
-  limit: z.coerce.number().int().min(1).max(200).default(100),
-});
+export const noteCategoryQuerySchema = z
+  .strictObject({
+    kind: z.enum(['tag', 'source']),
+    tagLanguage: noteTagLanguageSchema.optional(),
+    search: z.string().trim().max(100).optional(),
+    cursor: z.string().min(1).max(200).optional(),
+    limit: z.coerce.number().int().min(1).max(200).default(100),
+  })
+  .refine(({ kind, tagLanguage }) => kind === 'tag' || tagLanguage === undefined, {
+    path: ['tagLanguage'],
+    message: 'Language applies to tags',
+  });
 export type NoteCategoryQuery = z.infer<typeof noteCategoryQuerySchema>;
 export const noteCategoryPageSchema = z.object({
   items: z.array(z.object({ value: z.string(), count: z.number().int().nonnegative() })).max(200),

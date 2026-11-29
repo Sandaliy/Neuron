@@ -98,6 +98,7 @@ export {
   hasBothLanguagesOrNeither,
   missingDeckLanguages,
   resolveDeckSettings,
+  targetLanguagesByDeck,
 } from './deck-settings.js';
 export type {
   DeckLanguageField,
@@ -216,6 +217,7 @@ export {
   listNotesSchema,
   noteCategoryQuerySchema,
   noteCategoryPageSchema,
+  noteTagLanguageSchema,
   noteLimitSchema,
   noteSchema,
   noteSortSchema,
@@ -282,6 +284,7 @@ export type {
   ListNotesQuery,
   NoteCategoryQuery,
   NoteCategoryPage,
+  NoteTagLanguage,
   Note,
   NoteSort,
   NoteBrowseSort,

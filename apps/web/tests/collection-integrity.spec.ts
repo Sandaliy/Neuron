@@ -414,9 +414,6 @@ for (const storedLocale of ['en', 'ru'] as const)
         .click();
       await expect(input).toHaveValue('Keep my pasted material');
       await page
-        .getByText(locale === 'en' ? 'Change destination' : 'Изменить место', { exact: true })
-        .click();
-      await page
         .getByRole('button', {
           name: locale === 'en' ? 'Import into' : 'Импортировать в',
           exact: true,
@@ -634,10 +631,10 @@ test('committed swipe removes immediately and failure restores the row', async (
 test('file chooser shows one filename and scoped breadcrumbs remain compact', async ({ page }) => {
   await setup(page, 'en', 'dark');
   await page.goto('/import?deckId=leaf');
-  // A scoped Import names its Deck once, in Back; no breadcrumb row competes with the title.
+  // The destination is visible by default, with Back as the only navigation above the title.
   await expect(page.getByRole('button', { name: 'B1', exact: true })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Deck', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Import into', exact: true })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Import into', exact: true })).toContainText('B1');
   await page.getByRole('button', { name: 'File', exact: true }).click();
   await expect(page.getByText('No file selected', { exact: true })).toBeVisible();
   const chooserPromise = page.waitForEvent('filechooser');

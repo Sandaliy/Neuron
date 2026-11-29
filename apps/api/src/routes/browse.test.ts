@@ -153,6 +153,53 @@ describe.skipIf(!database)('Tags and Sources discovery', () => {
     expect(rows.rows).toEqual([]);
   });
 
+  it('counts and filters the same tag by its Deck language, including inheritance and unset', async () => {
+    const german = await repo.decks.create({
+      name: 'German',
+      kind: 'folder',
+      settings: { targetLanguage: 'de' },
+    });
+    const inherited = await repo.decks.create({ name: 'Inherited', parentId: german.id });
+    const override = await repo.decks.create({
+      name: 'English',
+      parentId: german.id,
+      settings: { targetLanguage: 'en' },
+    });
+    const unset = await repo.decks.create({ name: 'Unspecified' });
+    const tag = 'B1';
+    const create = (deckId: string) =>
+      repo.notes.create({
+        deckId,
+        noteType: 'basic',
+        fields: { front: 'Tagged', back: 'Meaning' },
+        tags: [tag, tag],
+      });
+    for (const [deck, language] of [
+      [inherited, 'de'],
+      [override, 'en'],
+      [unset, 'unset'],
+    ] as const) {
+      const note = await create(deck.id);
+      expect((await categories({ kind: 'tag', search: tag, tagLanguage: language })).items).toEqual(
+        [{ value: tag, count: 1 }],
+      );
+      const params = new URLSearchParams({ tag, tagLanguage: language });
+      const page = await json<{ items: Note[] }>(await server.request(`/api/notes?${params}`), 200);
+      expect(page.items.map((item) => item.id)).toEqual([note.id]);
+    }
+    expect((await categories({ kind: 'tag', search: tag })).items).toEqual([
+      { value: tag, count: 3 },
+    ]);
+    await repo.decks.updateSettings(german.id, { targetLanguage: 'fr' });
+    expect((await categories({ kind: 'tag', search: tag, tagLanguage: 'de' })).items).toEqual([]);
+    expect((await categories({ kind: 'tag', search: tag, tagLanguage: 'fr' })).items).toEqual([
+      { value: tag, count: 1 },
+    ]);
+    expect((await server.request('/api/notes/categories?kind=source&tagLanguage=en')).status).toBe(
+      400,
+    );
+  });
+
   it.each(['tag', 'source'] as const)(
     'explains the production %s aggregation under restricted-role RLS',
     async (kind) => {

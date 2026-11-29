@@ -205,3 +205,25 @@ export function resolveDeckSettings(
 
   return resolved;
 }
+
+/** Resolve the nearest configured learning language for each live collection. */
+export function targetLanguagesByDeck(
+  decks: readonly { id: string; parentId: string | null; settings: DeckSettings | null }[],
+): ReadonlyMap<string, LanguageCode | undefined> {
+  const children = new Map<string | null, (typeof decks)[number][]>();
+  for (const deck of decks) {
+    const siblings = children.get(deck.parentId);
+    if (siblings) siblings.push(deck);
+    else children.set(deck.parentId, [deck]);
+  }
+  const languages = new Map<string, LanguageCode | undefined>();
+  function visit(parentId: string | null, inherited?: LanguageCode) {
+    for (const deck of children.get(parentId) ?? []) {
+      const language = deck.settings?.targetLanguage ?? inherited;
+      languages.set(deck.id, language);
+      visit(deck.id, language);
+    }
+  }
+  visit(null);
+  return languages;
+}

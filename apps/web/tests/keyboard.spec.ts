@@ -229,32 +229,47 @@ test.describe('the keyboard', () => {
     expect(box!.y + box!.height).toBeLessThanOrEqual(812 - KEYBOARD_PX);
   });
 
-  /**
-   * The signed out screens are a card in the middle, and the room inside it
-   * contracts for the keyboard the same way a dialog's does.
-   */
-  test('centres the sign in form, and tightens it for the keyboard', async ({ page }) => {
+  test('keeps the phone sign-in form in place through keyboard changes', async ({ page }) => {
     await usePreferences(page, { theme: 'dark', locale: 'en' });
     await useFixtures(page, { signedIn: false });
     await page.goto('/sign-in');
 
     const form = page.locator('[data-form]');
+    await expect(form).toBeVisible();
+    await settled(page);
     const before = await form.boundingBox();
-
     expect(before).not.toBeNull();
-    // Centred: the room above the card and the room below it agree.
-    expect(Math.abs(before!.y - (812 - (before!.y + before!.height)))).toBeLessThanOrEqual(32);
-
-    await expect(form).toHaveCSS('row-gap', '24px');
 
     await raiseKeyboard(page);
-
-    await expect(form).toHaveCSS('row-gap', '16px');
+    expect(await form.boundingBox()).toEqual(before);
 
     const box = await page.getByRole('button', { name: 'Sign in' }).boundingBox();
 
     expect(box).not.toBeNull();
     expect(box!.y + box!.height).toBeLessThanOrEqual(812 - KEYBOARD_PX);
+    await lowerKeyboard(page);
+    expect(await form.boundingBox()).toEqual(before);
+  });
+
+  test('uses full glass on signed-out screens and honours saved device choices', async ({
+    page,
+  }, info) => {
+    await usePreferences(page, { theme: 'dark', locale: 'en' });
+    await useFixtures(page, { signedIn: false });
+    await page.goto('/sign-up');
+    const root = page.locator('html');
+    await expect(page.locator('[data-form]')).toBeVisible();
+    await expect(root).toHaveAttribute('data-glass-choice', 'full');
+    await expect(root).toHaveAttribute('data-gscope', 'all');
+    await page.screenshot({ path: info.outputPath('registration.png'), animations: 'disabled' });
+    await page.evaluate(() => {
+      localStorage.setItem('neuron.glass', 'subtle');
+      localStorage.setItem('neuron.glass-scope', 'floating');
+    });
+    await page.reload();
+    await expect(page.locator('[data-form]')).toBeVisible();
+    await expect(root).toHaveAttribute('data-glass-choice', 'subtle');
+    await expect(root).toHaveAttribute('data-gscope', 'floating');
   });
 
   /**

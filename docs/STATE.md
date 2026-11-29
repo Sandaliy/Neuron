@@ -4,7 +4,7 @@ Where the project stands now, short enough to read at the start of every session
 and in the domain documents; this file says what is true today and what is next. Rewrite a section when
 it stops being true instead of appending to it.
 
-Last updated: 2026-11-29 (Import screen, PR #105, based on `28816bc`).
+Last updated: 2026-11-29 (feedback polish, based on `427eb65`).
 
 ## Release
 
@@ -21,9 +21,9 @@ Find Notes (#76) adds account-wide Library search with live collection visibilit
 - Library Find Notes searches across live Decks and names their locations. Search, filters, sort and
   list position survive a visit to the Note editor. Complete downloaded collections support local
   search, with the same query retained when the account reconnects.
-- Library Tags & Sources discovers exact saved values with live Note counts and opens the existing
-  filtered Note browser. Online aggregation is bounded and account-scoped. A complete download counts
-  the same local Note projection, including device-saved work, with explicit synchronization provenance.
+- Library Tags & Sources discovers exact saved values with live Note counts and opens the filtered
+  Note browser. Tags use each Deck's resolved learning language. Sources remain account-wide.
+  A complete download counts the same local Note projection, including device-saved work.
 - Possible duplicates (#80) adds read-only normalized-term groups beside Tags & Sources (#79).
   Both retain their Library entries, editor return state and complete-download projection. Groups and
   members use bounded account-scoped reads; inspection changes no Note, Card or Review identity.
@@ -83,10 +83,9 @@ Find Notes (#76) adds account-wide Library search with live collection visibilit
   once; an api from the previous release that refuses the new field makes the Deck wait, not fail.
   An existing Deck without both says so on its screen with Set languages; nothing else waits for it.
   No migration. See "Deck languages" in `architecture.md`.
-- Two-factor setup and Practice progress (#97): switching to an authenticator app no longer closes
-  setup or loses its key, and setup offers an "Open in an authenticator app" link. The Practice card
-  counts Known as progress ("7 of 12 known", "5 still learning") instead of "12 / 12 classified", and
-  keeps its height while the saved summary loads, so a Deck never practised shows a blank line there.
+- Two-factor setup holds its key when switching to an authenticator app. The QR and manual key occupy
+  the same space in setup. The Practice card measures Known Notes with a zero-progress track before
+  the first run.
 - Logo (#102): the Rising dots N the owner chose on 2026-11-10 is the app icon, the 180 px iPhone
   home-screen icon, a 16 px grid favicon and the README header, all drawn by `scripts/icons.mjs` from
   the `--logo-*` tokens. See "The logo" in `design-system.md`.
@@ -139,8 +138,10 @@ was installed from: its downloads and unsent offline work stay there, so the own
 is waiting in Settings > Offline & sync. No redirect from the old address until then.
 
 Settings has simpler Offline & sync and Export copy (#104). Import (#105) groups source controls,
-summarizes the duplicate check, explains paused progress, and gives Undo its own place. Check both
-screens on the installed iPhone. Deck languages (#103) meets the prerequisite for additional
+summarizes the duplicate check, explains paused progress, and gives Undo its own place. The Import
+header groups draft controls, shows the destination directly and puts prompt copying in the actions
+menu. Check Import, registration keyboard behavior and two-factor setup on the installed iPhone.
+Deck languages (#103) meets the prerequisite for additional
 translations in `ROADMAP.md`.
 
 The release backlog is integrated: Session recovery (#94), Progressive directions (#86), Slipping

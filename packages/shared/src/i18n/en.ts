@@ -287,6 +287,7 @@ export const en = {
   'practice.mode.listening': 'Listening',
   'practice.typingHint': 'Answer with one short text field.',
   'practice.knownProgress': 'Known Notes',
+  'practice.notStarted': 'Not started yet',
   'practice.differentFields': 'Choose different question and answer fields.',
   'practice.typingAnswerRequired':
     'Typing needs one short text answer. Choose an eligible answer field.',
@@ -536,6 +537,9 @@ export const en = {
   'auth.twoFactor.enable': 'Turn on 2FA',
   'auth.twoFactor.disable': 'Turn off 2FA',
   'auth.twoFactor.scan': 'Scan this with your authenticator app.',
+  'auth.twoFactor.setupMethod': 'Setup method',
+  'auth.twoFactor.methodQr': 'Scan QR code',
+  'auth.twoFactor.methodKey': 'Enter key by hand',
   'auth.twoFactor.confirmHint': 'Type the code the app shows. Until you do, 2FA is not on.',
   'auth.twoFactor.codeLabel': 'Six digit code',
   'auth.twoFactor.invalid': 'That code is not right.',
@@ -589,9 +593,8 @@ export const en = {
     'Turning it off needs your password and a code from the app, the same as turning it on did.',
   'auth.twoFactor.scanDone': 'I have added it',
 
-  'auth.twoFactor.manualTitle': 'Enter the key by hand instead',
-  'auth.twoFactor.manualHint':
-    'Paste this key into your authenticator app under "add account by key". It is the same account the QR code sets up, so use one or the other, not both.',
+  'auth.twoFactor.manualTitle': 'Setup key',
+  'auth.twoFactor.manualHint': 'In your authenticator app, add an account using this setup key.',
   'auth.twoFactor.secretCopy': 'Copy the setup key',
   'auth.twoFactor.openApp': 'Open in an authenticator app',
   'auth.twoFactor.secretCopied': 'Setup key copied',
@@ -894,6 +897,7 @@ export const en = {
     'A card shows up here after you forget it 3 times, or answer Again in half of 4 or more answers.',
   'problems.more': 'Load more',
   'categories.title': 'Tags & Sources',
+  'categories.languageUnset': 'Language not set',
   'categories.tags': 'Tags',
   'categories.tag': 'Tag',
   'categories.sources': 'Sources',

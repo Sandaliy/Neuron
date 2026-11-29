@@ -104,7 +104,7 @@ pnpm build
 pnpm test
 ```
 
-The suite contains **1,297 tests across four packages**: core, shared, web and API. PostgreSQL/RLS tests need a separate disposable `DATABASE_URL_TEST`; otherwise they are skipped. See [database setup](docs/architecture.md#running-the-database).
+Tests cover core, shared, web and API. PostgreSQL and RLS tests need a separate disposable `DATABASE_URL_TEST`. See [database setup](docs/architecture.md#running-the-database).
 
 For the app, copy [.env.example](.env.example) to `.env`, configure your own development database and authentication settings, then:
 

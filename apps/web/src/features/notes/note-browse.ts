@@ -44,6 +44,7 @@ export function useNoteBrowse(
   const visit = accountEpoch();
   const kind = category?.kind;
   const value = category?.value;
+  const tagLanguage = category?.tagLanguage;
   const entry = useRouterState({
     select: (state) => (category ? state.location.state.__TSR_key : undefined),
   });
@@ -59,8 +60,18 @@ export function useNoteBrowse(
     [kind, value, recent],
   );
   const key = useMemo(
-    () => ['note-browse', offline.accountId, visit, deckId ?? 'all', kind, value, entry, recent],
-    [offline.accountId, visit, deckId, kind, value, entry, recent],
+    () => [
+      'note-browse',
+      offline.accountId,
+      visit,
+      deckId ?? 'all',
+      kind,
+      value,
+      tagLanguage,
+      entry,
+      recent,
+    ],
+    [offline.accountId, visit, deckId, kind, value, tagLanguage, entry, recent],
   );
   const [state, update] = useBrowseState(key, defaults);
   return { state, update };

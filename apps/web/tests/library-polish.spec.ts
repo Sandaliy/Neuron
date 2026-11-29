@@ -88,6 +88,11 @@ for (const theme of ['light', 'dark'] as const) {
       fullPage: true,
     });
     await page.getByRole('button', { name: /^Words for everyday conversations/ }).click();
+    await expect(page.getByRole('progressbar', { name: 'Known Notes' })).toHaveAttribute(
+      'aria-valuenow',
+      '0',
+    );
+    await expect(page.getByText('Not started yet', { exact: true })).toBeVisible();
     for (const [index, label] of labels.entries()) {
       const row = page.getByRole('button', { name: new RegExp(`^Example ${index + 1} `) });
       await expect(row.getByText(label, { exact: true })).toBeVisible();
@@ -103,7 +108,13 @@ for (const theme of ['light', 'dark'] as const) {
     });
 
     await page.goto('/import?deckId=leaf');
-    await page.getByText('Change destination', { exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Import into', exact: true })).toContainText(
+      'Words for everyday conversations',
+    );
+    await page.getByRole('button', { name: 'More import actions' }).click();
+    await page.getByRole('menuitem', { name: 'Copy the prompt' }).click();
+    await expect(page.getByRole('dialog', { name: 'Copy the prompt' })).toBeVisible();
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
     await page.getByRole('button', { name: 'Import into', exact: true }).click();
     const picker = page.getByRole('dialog');
     const chosen = picker.getByRole('button', { name: /^Words for everyday conversations/ });

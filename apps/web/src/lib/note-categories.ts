@@ -1,5 +1,5 @@
 import { noteCategoryPageSchema } from '@neuron/shared';
-import type { NoteCategoryPage, NoteCategoryQuery } from '@neuron/shared';
+import type { NoteCategoryPage, NoteCategoryQuery, NoteTagLanguage } from '@neuron/shared';
 
 import { localNoteCategories } from './collection-read';
 import { collectionRead } from './collection-transport';
@@ -7,12 +7,27 @@ import { accountEpoch, offlineState } from './offline';
 
 import type { QueryClient } from '@tanstack/react-query';
 
-export type NoteCategory = { kind: 'tag' | 'source'; value: string };
+export type NoteCategory =
+  | { kind: 'tag'; value: string; tagLanguage?: NoteTagLanguage | undefined }
+  | { kind: 'source'; value: string; tagLanguage?: undefined };
 
-export function noteCategoriesQuery(kind: NoteCategory['kind'], search: string) {
-  const queryKey = ['notes', 'categories', offlineState().accountId, accountEpoch(), kind, search];
+export function noteCategoriesQuery(
+  kind: NoteCategory['kind'],
+  search: string,
+  tagLanguage?: NoteTagLanguage,
+) {
+  const queryKey = [
+    'notes',
+    'categories',
+    offlineState().accountId,
+    accountEpoch(),
+    kind,
+    search,
+    tagLanguage,
+  ];
   return {
     queryKey,
+    meta: { scopedTags: tagLanguage !== undefined },
     networkMode: 'always' as const,
     initialPageParam: undefined as string | undefined,
     queryFn: async ({
@@ -29,6 +44,7 @@ export function noteCategoriesQuery(kind: NoteCategory['kind'], search: string) 
         kind,
         search,
         limit: 100,
+        ...(tagLanguage ? { tagLanguage } : {}),
         ...(pageParam?.startsWith('local:') ? { cursor: pageParam } : {}),
       };
       const local = () => localNoteCategories(query);
@@ -37,6 +53,7 @@ export function noteCategoriesQuery(kind: NoteCategory['kind'], search: string) 
         kind,
         search,
         limit: '100',
+        ...(tagLanguage ? { tagLanguage } : {}),
         ...(cursor ? { cursor } : {}),
       });
       const page = await collectionRead<NoteCategoryPage & { local?: true }>(

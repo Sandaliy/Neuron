@@ -56,6 +56,11 @@ additional translations on a Note depend on them, and none has a sensible defaul
   which stores both as its own. Nothing is guessed, and Study, Practice and Import continue without
   them. Deck settings do not offer "not set" for a language a Deck owns with nothing to inherit.
 - Import and the prompt read the resolved languages through `settingsFor`, as before.
+- Tags & Sources uses the resolved target language for tag counts and the matching Note list.
+  `GET /notes/categories` and `GET /notes` accept `tagLanguage`, including `unset` for a Deck
+  without a configured language in its ancestry. Omitting it preserves unscoped reads for older clients.
+  The server resolves the language along live parent links under RLS. The downloaded collection
+  does the same from its Deck rows. Note tags remain exact strings on Notes and require no migration.
 
 Migration 0012 classifies nodes with children as folders and leaves as decks. A legacy mixed node
 keeps its ID, name and children as a folder; its own notes and cards move into a deterministic,

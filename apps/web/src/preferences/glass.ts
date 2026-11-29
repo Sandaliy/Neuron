@@ -48,7 +48,7 @@ export const GLASS_SCOPES = ['floating', 'all'] as const;
 
 export type GlassScope = (typeof GLASS_SCOPES)[number];
 
-export const DEFAULT_GLASS_SCOPE: GlassScope = 'floating';
+export const DEFAULT_GLASS_SCOPE: GlassScope = 'all';
 
 /** Why the level on screen is below the one that was chosen. */
 export type GlassCapReason = 'motion' | 'memory' | 'frames';

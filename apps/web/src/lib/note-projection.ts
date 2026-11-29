@@ -1,5 +1,8 @@
 import { availableForStudy, createSchedulerConfig } from '@neuron/core';
+import { targetLanguagesByDeck } from '@neuron/shared';
 import type { Card, DailyStudySession, DeckNode, Me, Note } from '@neuron/shared';
+
+import { flatten } from './decks';
 
 import type { OfflineStudyPlan } from './offline-study-snapshot';
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
@@ -38,6 +41,19 @@ function matches(client: QueryClient, note: Note, params: URLSearchParams): bool
     parent = parents.get(parent);
   }
   return false;
+}
+
+function noteMatcher(client: QueryClient, query: unknown) {
+  const params = new URLSearchParams(String(query));
+  const tagLanguage = params.get('tagLanguage');
+  const tree = tagLanguage
+    ? client.getQueryData<{ decks: DeckNode[] }>(['decks'])?.decks
+    : undefined;
+  const languages = tagLanguage ? targetLanguagesByDeck(flatten(tree ?? [])) : undefined;
+  return (note: Note) =>
+    matches(client, note, params) &&
+    (!languages ||
+      (languages.has(note.deckId) && (languages.get(note.deckId) ?? 'unset') === tagLanguage));
 }
 
 /** Entity-local inverse patches preserve unrelated writes, including other pages. */
@@ -83,7 +99,8 @@ export function projectNotes(
           : {}),
       })),
     );
-    for (const [key, before] of lists)
+    for (const [key, before] of lists) {
+      const eligible = noteMatcher(client, key[2]);
       client.setQueryData<Pages>(
         key,
         (current) =>
@@ -94,13 +111,13 @@ export function projectNotes(
               for (const [at, note] of (before?.pages[index]?.items ?? []).entries())
                 if (ids.includes(note.id) && !items.some((item) => item.id === note.id)) {
                   const restored = client.getQueryData<Detail>(['notes', note.id])?.note ?? note;
-                  const params = new URLSearchParams(String(key[2]));
-                  if (matches(client, restored, params)) items.splice(at, 0, restored);
+                  if (eligible(restored)) items.splice(at, 0, restored);
                 }
               return { ...page, items };
             }),
           },
       );
+    }
     for (const [key, before] of plans)
       client.setQueryData<DailyStudySession>(key, (current) => {
         if (!current || !before) return current;
@@ -168,14 +185,14 @@ function apply(client: QueryClient, changes: Change[]) {
   };
   for (const [key, data] of client.getQueriesData<Pages>({ queryKey: ['notes', 'list'] })) {
     if (!data) continue;
-    const params = new URLSearchParams(String(key[2]));
+    const eligible = noteMatcher(client, key[2]);
     client.setQueryData(key, {
       ...data,
       pages: data.pages.map((page) => ({
         ...page,
         items: page.items.map(patch).filter((note) => {
           if (!byId.has(note.id)) return true;
-          return matches(client, note, params);
+          return eligible(note);
         }),
       })),
     });

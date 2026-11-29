@@ -335,6 +335,7 @@ export const ru = {
   'practice.mode.listening': 'Аудирование',
   'practice.typingHint': 'Для ответа выбери одно короткое текстовое поле.',
   'practice.knownProgress': 'Известные заметки',
+  'practice.notStarted': 'Практика ещё не начата',
   'practice.differentFields': 'Выбери разные поля вопроса и ответа.',
   'practice.typingAnswerRequired':
     'Для ввода нужно одно короткое текстовое поле ответа. Выбери подходящее поле.',
@@ -532,6 +533,9 @@ export const ru = {
   'auth.twoFactor.enable': 'Включить 2FA',
   'auth.twoFactor.disable': 'Выключить 2FA',
   'auth.twoFactor.scan': 'Отсканируй этот код приложением-аутентификатором.',
+  'auth.twoFactor.setupMethod': 'Способ настройки',
+  'auth.twoFactor.methodQr': 'Сканировать QR',
+  'auth.twoFactor.methodKey': 'Ввести ключ',
   'auth.twoFactor.confirmHint':
     'Введи код, который показывает приложение. Пока этого нет, 2FA не включена.',
   'auth.twoFactor.codeLabel': 'Шестизначный код',
@@ -585,9 +589,8 @@ export const ru = {
     'Для выключения нужен пароль и код из приложения, как и для включения.',
   'auth.twoFactor.scanDone': 'Добавил',
 
-  'auth.twoFactor.manualTitle': 'Ввести ключ вручную',
-  'auth.twoFactor.manualHint':
-    'Вставь этот ключ в приложение-аутентификатор через "добавить аккаунт по ключу". Это тот же аккаунт, что настраивает QR-код, так что нужно что-то одно, не оба сразу.',
+  'auth.twoFactor.manualTitle': 'Ключ настройки',
+  'auth.twoFactor.manualHint': 'В приложении-аутентификаторе добавь аккаунт с помощью этого ключа.',
   'auth.twoFactor.secretCopy': 'Скопировать ключ',
   'auth.twoFactor.openApp': 'Открыть в приложении-аутентификаторе',
   'auth.twoFactor.secretCopied': 'Ключ скопирован',
@@ -892,6 +895,7 @@ export const ru = {
     'Карточка появляется здесь, если ты забыл её 3 раза или ответил «Снова» хотя бы в половине из 4 и более ответов.',
   'problems.more': 'Загрузить ещё',
   'categories.title': 'Теги и источники',
+  'categories.languageUnset': 'Язык не задан',
   'categories.tags': 'Теги',
   'categories.tag': 'Тег',
   'categories.sources': 'Источники',

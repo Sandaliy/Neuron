@@ -8,6 +8,7 @@ import {
   isRecentNoteSort,
   compareRecentNotes,
   readRecentNoteCursor,
+  targetLanguagesByDeck,
 } from '@neuron/shared';
 import type {
   Card,
@@ -19,6 +20,7 @@ import type {
   RestoreNoteResult,
   DeletedNote,
   DeckNode,
+  NoteTagLanguage,
 } from '@neuron/shared';
 
 import { ApiFailure, request } from './api';
@@ -132,12 +134,21 @@ async function withUnsent<T extends { items: Note[]; nextCursor?: string; local?
   const visit = accountEpoch();
   const recent = isRecentNoteSort(query.sort);
   if (page.local || !accountId || (!recent && page.nextCursor !== undefined)) return page;
+  // Scoped device drafts need a known live destination before assigning a language.
+  const tree = client?.getQueryData<{ decks: DeckNode[] }>(DECK_TREE_KEY)?.decks;
+  const languages = query.tagLanguage ? targetLanguagesByDeck(flatten(tree ?? [])) : undefined;
   const waiting = (await noteCreations(accountId).catch(() => []))
     .filter(unsentCreation)
     .map(creationNote)
-    .filter((note) => matches(query, note) && !page.items.some((item) => item.id === note.id));
+    .filter(
+      (note) =>
+        matches(query, note) &&
+        (!languages ||
+          (languages.has(note.deckId) &&
+            (languages.get(note.deckId) ?? 'unset') === query.tagLanguage)) &&
+        !page.items.some((item) => item.id === note.id),
+    );
   // The authoritative tree excludes deleted and inaccessible destinations.
-  const tree = client?.getQueryData<{ decks: DeckNode[] }>(DECK_TREE_KEY)?.decks;
   const visible = tree ? new Set(flatten(tree).map((deck) => deck.id)) : undefined;
   const shown = recent
     ? waiting.filter((note) => {
@@ -174,6 +185,7 @@ export interface NoteQuery {
   readonly deckId?: string | undefined;
   readonly status?: NoteStatus | undefined;
   readonly tag?: string | undefined;
+  readonly tagLanguage?: NoteTagLanguage | undefined;
   readonly source?: string | undefined;
   readonly cardState?: string | undefined;
   readonly search?: string | undefined;
@@ -205,6 +217,7 @@ export function noteListQuery(query: NoteQuery, deviceChanges?: number) {
   ];
   return {
     queryKey,
+    meta: { scopedTags: query.tagLanguage !== undefined },
     networkMode: 'always' as const,
     initialPageParam: undefined as string | undefined,
     queryFn: ({

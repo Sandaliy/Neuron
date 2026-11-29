@@ -974,7 +974,8 @@
     position: relative;
   }
 
-  [data-rows] > *::after {
+  [data-rows] > *::after,
+  [data-row-divider]::after {
     content: '';
     position: absolute;
     left: var(--u-4);
@@ -982,10 +983,16 @@
     bottom: 0;
     height: 1px;
     background: var(--border-subtle);
+    pointer-events: none;
   }
 
   [data-rows] > *:last-child::after {
     display: none;
+  }
+
+  [data-row-divider]::after {
+    left: var(--u-3);
+    right: var(--u-3);
   }
 }
 

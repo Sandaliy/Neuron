@@ -1,6 +1,5 @@
-import { ChevronDown, ChevronUp } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 
 import { EXPECTED_ACCOUNT_HEADER } from '@neuron/shared';
 import type { MessageKey } from '@neuron/shared';
@@ -11,6 +10,7 @@ import { hasServerAuthority } from '../../lib/capabilities';
 import { accountEpoch, offlineState } from '../../lib/offline';
 import { Button } from '../../ui/button';
 import { DIALOG_FORM, DialogBody, DialogFooter } from '../../ui/dialog';
+import { Segmented } from '../../ui/segmented';
 import { useToast } from '../../ui/toast';
 import { CodeInput } from '../auth/code-input';
 import { PasswordField } from '../auth/password-field';
@@ -143,18 +143,7 @@ export function TotpEnrollment({
     return (
       <div className={DIALOG_FORM}>
         <DialogBody>
-          <p className="text-14 leading-body text-secondary">{t('auth.twoFactor.scan')}</p>
-
-          {/*
-            Drawn from the otpauth uri the server issued. White behind it always,
-            in both themes: a camera reading a dark on dark code is a camera that
-            reads nothing.
-          */}
-          <div className="mx-auto rounded-12 bg-white p-16">
-            <QRCodeSVG value={uri} size={168} level="M" />
-          </div>
-
-          <ManualKey uri={uri} />
+          <SetupMethod uri={uri} />
         </DialogBody>
 
         <DialogFooter>
@@ -252,42 +241,40 @@ export function TotpEnrollment({
   );
 }
 
-/**
- * The setup key, for a camera that will not read the code.
- *
- * A `details` element with the default triangle was the whole disclosure
- * before, and a triangle next to a sentence does not read as something to
- * press. This is a button that says whether it is open, and what is inside it
- * says where the key goes rather than leaving somebody to guess which field of
- * their authenticator app it belongs in.
- */
-function ManualKey({ uri }: { readonly uri: string }) {
+/** Both methods share one space, so switching keeps the dialog and its actions still. */
+function SetupMethod({ uri }: { readonly uri: string }) {
   const t = useTranslate();
   const toast = useToast();
-  const [open, setOpen] = useState(false);
-  const panelId = useId();
+  const [method, setMethod] = useState<'qr' | 'key'>('qr');
+  const manual = method === 'key';
   const secret = new URL(uri).searchParams.get('secret') ?? '';
 
   return (
-    <div className="flex flex-col gap-8">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen((current) => !current)}
-        className="flex min-h-44 items-center justify-between gap-8 rounded-12 border border-subtle px-12 text-left text-14 text-primary"
-      >
-        {t('auth.twoFactor.manualTitle')}
-        {open ? (
-          <ChevronUp size={20} strokeWidth={1.5} aria-hidden="true" />
-        ) : (
-          <ChevronDown size={20} strokeWidth={1.5} aria-hidden="true" />
-        )}
-      </button>
-
-      {open ? (
-        <div id={panelId} className="flex flex-col gap-12">
-          <p className="text-14 text-tertiary">{t('auth.twoFactor.manualHint')}</p>
+    <div className="flex flex-col gap-16">
+      <Segmented
+        label={t('auth.twoFactor.setupMethod')}
+        options={[
+          { value: 'qr', label: t('auth.twoFactor.methodQr') },
+          { value: 'key', label: t('auth.twoFactor.methodKey') },
+        ]}
+        value={method}
+        onChange={setMethod}
+      />
+      <div className="grid min-w-0">
+        <div
+          inert={manual}
+          className={`col-start-1 row-start-1 flex flex-col gap-16 ${manual ? 'invisible' : 'neu-fade-in'}`}
+        >
+          <p className="text-14 leading-body text-secondary">{t('auth.twoFactor.scan')}</p>
+          <div className="mx-auto rounded-12 bg-white p-16">
+            <QRCodeSVG value={uri} size={168} level="M" />
+          </div>
+        </div>
+        <div
+          inert={!manual}
+          className={`col-start-1 row-start-1 flex min-w-0 flex-col gap-12 ${manual ? 'neu-fade-in' : 'invisible'}`}
+        >
+          <p className="text-14 text-secondary">{t('auth.twoFactor.manualHint')}</p>
 
           {/*
             Read only rather than plain text: it can be selected, dragged and
@@ -299,7 +286,7 @@ function ManualKey({ uri }: { readonly uri: string }) {
             value={secret}
             aria-label={t('auth.twoFactor.manualTitle')}
             onFocus={(event) => event.target.select()}
-            className="min-h-44 w-full rounded-12 border border-subtle bg-raised px-12 font-mono text-15 tracking-wide text-primary"
+            className="min-h-44 w-full rounded-12 border border-subtle bg-raised px-12 font-mono text-16 tracking-wide text-primary"
           />
 
           <Button
@@ -325,7 +312,7 @@ function ManualKey({ uri }: { readonly uri: string }) {
             {t('auth.twoFactor.openApp')}
           </a>
         </div>
-      ) : undefined}
+      </div>
     </div>
   );
 }
