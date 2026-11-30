@@ -1539,6 +1539,9 @@ test('an interrupted saved import reopens with original batch and note IDs, then
   await page.getByRole('button', { name: /^Import 2/ }).click();
   await expect(page.getByRole('button', { name: 'Continue import' })).toBeVisible();
   await page.reload();
+  await page.getByRole('button', { name: 'Saved import drafts', exact: true }).click();
+  await expect(page.getByText('Import to resume', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Delete draft for/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Continue import' }).click();
   await expect(page.getByText('Import complete', { exact: true })).toBeVisible();
   expect(attempts).toHaveLength(2);
@@ -1574,13 +1577,60 @@ test('reopening prefers the last selected saved draft even when another draft is
   await page.locator('textarea').fill('First — older draft');
   await page.getByRole('button', { name: 'More import actions', exact: true }).click();
   await page.getByRole('menuitem', { name: 'New import draft', exact: true }).click();
+  const first = (await storedDrafts(page))[0]!;
   await page.locator('textarea').fill('Second — newer draft');
   await page.getByRole('button', { name: 'Saved import drafts', exact: true }).click();
-  await page.getByRole('button', { name: /^Draft 1 · Offline import deck/ }).click();
+  await page.getByRole('button', { name: /Offline import deck First — older draft/ }).click();
   await expect(page.locator('textarea')).toHaveValue('First — older draft');
   await page.reload();
   await expect(page.locator('textarea')).toHaveValue('First — older draft');
+  const saved = await storedDrafts(page);
+  expect(saved).toHaveLength(2);
+  expect(saved.find(({ id }) => id === first.id)).toEqual(first);
+});
+
+test('setup alone leaves no draft and confirmed deletion keeps other draft content', async ({
+  page,
+}) => {
+  await installOfflineImportFixtures(page);
+  const newDraft = async () => {
+    await page.getByRole('button', { name: 'More import actions', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'New import draft', exact: true }).click();
+  };
+  await page.getByRole('button', { name: 'Table', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Your list' }).fill('   ');
+  await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeDisabled();
+  await newDraft();
+  await expect(page.getByRole('button', { name: 'List', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  expect(await storedDrafts(page)).toHaveLength(0);
+
+  await page.getByRole('textbox', { name: 'Word', exact: true }).fill('Only partially entered');
+  await newDraft();
+  await expect(page.getByRole('textbox', { name: 'Word', exact: true })).toHaveValue('');
+  const partial = (await storedDrafts(page))[0]!;
+  expect(partial.preparation.left).toBe('Only partially entered');
+  await page.getByRole('textbox', { name: 'Your list' }).fill('Delete me — second draft');
+  await expect(page.getByText(/^Draft saved on this device/)).toBeVisible();
+  await page.getByRole('button', { name: 'Saved import drafts', exact: true }).click();
+  const deleteCurrent = page.getByRole('button', {
+    name: 'Delete draft for Offline import deck · Delete me — second draft',
+    exact: true,
+  });
+  await deleteCurrent.click();
+  const dialog = page.getByRole('dialog', { name: 'Delete draft', exact: true });
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
   expect(await storedDrafts(page)).toHaveLength(2);
+  await deleteCurrent.click();
+  await dialog.getByRole('button', { name: 'Delete draft', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Your list' })).toHaveValue('');
+  expect(await storedDrafts(page)).toEqual([partial]);
+  await page.reload();
+  await expect(page.getByRole('textbox', { name: 'Word', exact: true })).toHaveValue(
+    'Only partially entered',
+  );
 });
 
 test('a newer tab wins safely and the other tab can save its changes as a separate draft', async ({
@@ -1597,6 +1647,10 @@ test('a newer tab wins safely and the other tab can save its changes as a separa
   await other.locator('textarea').fill('Newer — another tab');
   await other.getByRole('button', { name: 'Save draft', exact: true }).click();
   await expect(other.getByText(/^Draft saved on this device/)).toBeVisible();
+  await page.getByRole('button', { name: 'Saved import drafts', exact: true }).click();
+  await page.getByRole('button', { name: 'Delete draft for Offline import deck' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete draft', exact: true }).click();
+  await expect(page.getByText(/^Could not delete the draft/)).toBeVisible();
   await page.locator('textarea').fill('Retained — this tab');
   await expect(page.getByText(/^Another window saved a newer version/)).toBeVisible();
   expect((await storedDrafts(page))[0]?.preparation.raw).toBe('Newer — another tab');

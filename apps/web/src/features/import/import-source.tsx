@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { Copy } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
 
 import {
   IMPORT_FIELDS,
@@ -65,6 +66,7 @@ export function ImportSource({
   readonly onRead: () => void;
 }) {
   const t = useTranslate();
+  const listId = useId();
   const fileInput = useRef<HTMLInputElement>(null);
   const [fileError, setFileError] = useState(false);
   const [appendError, setAppendError] = useState(false);
@@ -259,27 +261,31 @@ export function ImportSource({
           )}
         </FormField>
       )}
-      <div className="flex flex-col gap-4">
-        <Button className="self-end" onClick={onPrompt}>
-          {t('import.copyPrompt')}
-        </Button>
-        <FormField label={t('import.paste')}>
-          {(props) => (
-            <TextArea
-              {...props}
-              value={raw}
-              rows={6}
-              spellCheck={false}
-              onChange={(event) => {
-                onRaw(event.target.value);
-                onFormat(mode === 'json' ? 'json' : '');
-              }}
-            />
-          )}
-        </FormField>
+      <div data-field="" className="flex flex-col gap-8">
+        <div className="flex flex-wrap items-center justify-between gap-x-12 gap-y-4">
+          <label htmlFor={listId} className="text-15 font-semibold text-primary">
+            {t('import.paste')}
+          </label>
+          <Button onClick={onPrompt}>
+            <Copy size={16} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />
+            {t('import.copyPrompt')}
+          </Button>
+        </div>
+        <TextArea
+          id={listId}
+          value={raw}
+          rows={6}
+          spellCheck={false}
+          onChange={(event) => {
+            onRaw(event.target.value);
+            onFormat(mode === 'json' ? 'json' : '');
+          }}
+        />
       </div>
       {mode === 'simple' && (
-        <div className="flex flex-col gap-12 rounded-12 border border-default p-16">
+        <div
+          className={`grid items-end gap-12 rounded-12 border border-subtle bg-sunken p-16 ${noteType === 'cloze' ? '' : 'sm:grid-cols-2 [&>button]:sm:col-span-2 [&>p]:sm:col-span-2'}`}
+        >
           <FormField label={t(fieldLabelKey(leftField))}>
             {(props) => (
               <Input {...props} value={left} onChange={(event) => setLeft(event.target.value)} />

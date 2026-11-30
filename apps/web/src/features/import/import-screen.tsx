@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import { Trash2 } from 'lucide-react';
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import {
@@ -36,19 +37,27 @@ import { accountEpoch, connectionEpoch, retryDownload, useOffline } from '../../
 import { Button } from '../../ui/button';
 import { Card, GroupLabel, Panel } from '../../ui/card';
 import { Chip } from '../../ui/chip';
-import { Dialog, DialogFooter } from '../../ui/dialog';
+import { Dialog, DialogBody, DialogFooter } from '../../ui/dialog';
 import { Disclosure } from '../../ui/disclosure';
 import { FormField } from '../../ui/form-field';
 import { Menu, MenuItem } from '../../ui/menu';
 import { BackLink, PageHeader } from '../../ui/page-header';
 import { Progress } from '../../ui/progress';
+import { Row, RowChevron } from '../../ui/row';
 import { Select } from '../../ui/select';
 import { ErrorState, SkeletonRows } from '../../ui/states';
 import { useToast } from '../../ui/toast';
 import { CollectionBack } from '../library/collection-path';
 import { CardPreview } from '../notes/card-preview';
 
-import { importDrafts, importDraftVisit, newImportDraft, saveImportDraft } from './import-drafts';
+import {
+  hasImportDraftContent,
+  importDrafts,
+  importDraftVisit,
+  manageSavedImportDraft,
+  newImportDraft,
+  saveImportDraft,
+} from './import-drafts';
 import {
   analyseImport,
   createAttempt,
@@ -136,8 +145,11 @@ function ImportWorkspace({
 }) {
   const [selected, setSelected] = useState(
     () =>
-      saved.find((draft) => deckId === undefined || draft.preparation.deck === deckId) ??
-      newImportDraft(accountId, deckId),
+      saved.find(
+        (draft) =>
+          (deckId === undefined || draft.preparation.deck === deckId) &&
+          hasImportDraftContent(draft),
+      ) ?? newImportDraft(accountId, deckId),
   );
   const [drafts, setDrafts] = useState(saved);
   return (
@@ -149,11 +161,25 @@ function ImportWorkspace({
       storageFailed={storageFailed}
       onChoose={async (draft) => {
         const next = await importDrafts(accountId);
-        const selected = draft
-          ? await saveImportDraft(next.find((entry) => entry.id === draft.id) ?? draft)
-          : newImportDraft(accountId, deckId);
         setDrafts(next);
+        if (!draft) {
+          setSelected(newImportDraft(accountId, deckId));
+          return;
+        }
+        const selected = next.find((entry) => entry.id === draft.id);
+        if (!selected) throw new Error('import_draft_missing');
+        await manageSavedImportDraft(selected, 'select');
         setSelected(selected);
+      }}
+      onRemove={async (draft) => {
+        try {
+          await manageSavedImportDraft(draft, 'delete');
+        } catch (error) {
+          await importDrafts(accountId).then(setDrafts, () => undefined);
+          throw error;
+        }
+        setDrafts((previous) => previous.filter((entry) => entry.id !== draft.id));
+        if (selected.id === draft.id) setSelected(newImportDraft(accountId, deckId));
       }}
     />
   );
@@ -165,12 +191,14 @@ function ImportEditor({
   saved,
   storageFailed,
   onChoose,
+  onRemove,
 }: {
   readonly initialDraft: ImportDraft;
   readonly deckId: string | undefined;
   readonly saved: readonly ImportDraft[];
   readonly storageFailed: boolean;
   readonly onChoose: (draft?: ImportDraft) => Promise<void>;
+  readonly onRemove: (draft: ImportDraft) => Promise<void>;
 }) {
   const t = useTranslate();
   const toast = useToast();
@@ -241,6 +269,9 @@ function ImportEditor({
   }, []);
   const switchingDraft = useRef(false);
   const [switching, setSwitching] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<ImportDraft>();
+  const deleteTrigger = useRef<HTMLButtonElement>(null);
+  const draftPanel = useRef<HTMLDivElement>(null);
   const [confirmUndo, setConfirmUndo] = useState<
     { readonly notes: number; readonly reviewedCards: number } | undefined
   >();
@@ -248,9 +279,22 @@ function ImportEditor({
   const tree = decks.data ?? [];
   const destinationDeck = deck === '' ? undefined : findDeck(tree, deck);
   const chosenFormat = useMemo(() => format || detectFormat(raw), [format, raw]);
+  const draftActionsDisabled = switching || (stage.kind === 'importing' && !stage.failed);
+  const otherDrafts = saved.filter((entry) => entry.id !== initialDraft.id);
+  const savedDrafts = draft.draft.revision > 0 ? [draft.draft, ...otherDrafts] : otherDrafts;
+
+  function draftLabel(entry: ImportDraft) {
+    const name = findDeck(tree, entry.preparation.deck)?.name ?? t('import.draftNoDestination');
+    const { raw, left, right } = entry.preparation;
+    const excerpt =
+      raw.match(/\S[^\r\n]{0,95}/)?.[0] ??
+      left.match(/\S[^\r\n]{0,95}/)?.[0] ??
+      right.match(/\S[^\r\n]{0,95}/)?.[0];
+    return { name, excerpt };
+  }
 
   async function chooseDraft(next?: ImportDraft, separate = false) {
-    if (switchingDraft.current) return;
+    if (switchingDraft.current || uploading.current || applying.current) return;
     switchingDraft.current = true;
     setSwitching(true);
     try {
@@ -264,6 +308,25 @@ function ImportEditor({
     } catch {
       toast.show(t('import.draftsUnavailable'));
     } finally {
+      switchingDraft.current = false;
+      setSwitching(false);
+    }
+  }
+
+  async function deleteDraft(target: ImportDraft) {
+    if (switchingDraft.current || uploading.current || applying.current) return;
+    switchingDraft.current = true;
+    setSwitching(true);
+    try {
+      if (target.id === initialDraft.id) {
+        if (!(await draft.persist())) return;
+        target = draft.current.current;
+      }
+      await onRemove(target);
+    } catch {
+      toast.show(t('import.deleteDraftFailed'));
+    } finally {
+      setDeleteTarget(undefined);
       switchingDraft.current = false;
       setSwitching(false);
     }
@@ -668,17 +731,14 @@ function ImportEditor({
         actions={
           <Menu label={t('import.more')}>
             <MenuItem onSelect={saveSource}>{t('import.saveSource')}</MenuItem>
-            <MenuItem
-              disabled={switching || (stage.kind === 'importing' && !stage.failed)}
-              onSelect={() => void chooseDraft()}
-            >
+            <MenuItem disabled={draftActionsDisabled} onSelect={() => void chooseDraft()}>
               {t('import.newDraft')}
             </MenuItem>
           </Menu>
         }
       />
 
-      <div className="flex flex-col border-b border-subtle pb-4">
+      <div ref={draftPanel} tabIndex={-1} className="flex flex-col border-b border-subtle pb-4">
         <div className="flex min-h-44 items-center justify-between gap-8">
           <p role="status" className="min-w-0 py-8 text-13 text-secondary">
             {t(
@@ -699,6 +759,7 @@ function ImportEditor({
             variant="text"
             className="shrink-0"
             busy={draft.status === 'saving' || switching}
+            disabled={draft.status === 'idle'}
             onClick={() => void draft.persist()}
           >
             {t('import.saveDraft')}
@@ -720,26 +781,56 @@ function ImportEditor({
             </Button>
           ) : undefined}
         </div>
-        {saved.length > 0 ? (
+        {savedDrafts.length > 0 ? (
           <Disclosure title={t('import.savedDrafts')} className="border-t border-subtle">
-            <div className="flex flex-col gap-8 py-8">
-              {saved.map((entry, index) => (
-                <Button
-                  key={entry.id}
-                  variant="quiet"
-                  disabled={
-                    switching ||
-                    entry.id === initialDraft.id ||
-                    (stage.kind === 'importing' && !stage.failed)
-                  }
-                  onClick={() => void chooseDraft(entry)}
-                >
-                  {t('import.draftName', {
-                    number: index + 1,
-                    deck: findDeck(tree, entry.preparation.deck)?.name ?? t('import.deck'),
-                  })}
-                </Button>
-              ))}
+            <div className="divide-y divide-subtle pb-8">
+              {savedDrafts.map((entry) => {
+                const active = entry.id === initialDraft.id;
+                const { name, excerpt } = draftLabel(entry);
+                const interrupted = entry.delivery && !entry.delivery.summary;
+                const detail = entry.delivery
+                  ? t(interrupted ? 'import.draftInterrupted' : 'import.draftCompleted')
+                  : (excerpt ?? t('import.draftEmpty'));
+                return (
+                  <div key={entry.id} className="flex items-center gap-8 py-4">
+                    <Row
+                      standalone={false}
+                      className="min-w-0 flex-1 rounded-8 px-8"
+                      title={<span className="block truncate font-semibold">{name}</span>}
+                      subtitle={<span className="block truncate">{detail}</span>}
+                      trailing={
+                        active ? (
+                          <span className="shrink-0 text-12 text-accent">
+                            {t('import.draftCurrent')}
+                          </span>
+                        ) : (
+                          <RowChevron />
+                        )
+                      }
+                      {...(!active && {
+                        disabled: draftActionsDisabled,
+                        onClick: () => void chooseDraft(entry),
+                      })}
+                    />
+                    {!interrupted && (
+                      <Button
+                        className="size-44 shrink-0 px-0 py-0"
+                        aria-label={t('import.deleteNamedDraft', {
+                          deck: name,
+                          detail: excerpt ?? detail,
+                        })}
+                        disabled={draftActionsDisabled}
+                        onClick={(event) => {
+                          deleteTrigger.current = event.currentTarget;
+                          setDeleteTarget(entry);
+                        }}
+                      >
+                        <Trash2 size={20} strokeWidth={1.5} aria-hidden="true" />
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </Disclosure>
         ) : undefined}
@@ -950,6 +1041,48 @@ function ImportEditor({
         ) : undefined}
       </fieldset>
       <PromptDialog open={prompt} onOpenChange={setPrompt} deck={destinationDeck} decks={tree} />
+
+      {deleteTarget && (
+        <Dialog
+          open
+          onOpenChange={(open) => {
+            if (!open && !switchingDraft.current) setDeleteTarget(undefined);
+          }}
+          restoreFocus={() =>
+            (deleteTrigger.current?.isConnected
+              ? deleteTrigger.current
+              : draftPanel.current
+            )?.focus({ preventScroll: true })
+          }
+          title={t('import.deleteDraft')}
+          description={t(
+            deleteTarget.delivery
+              ? 'import.deleteCompletedDraftConfirm'
+              : 'import.deleteDraftConfirm',
+          )}
+        >
+          <DialogBody>
+            <p className="break-words text-15 font-semibold text-primary">
+              {draftLabel(deleteTarget).name}
+            </p>
+            <p className="break-words text-14 text-secondary">
+              {draftLabel(deleteTarget).excerpt ?? t('import.draftEmpty')}
+            </p>
+          </DialogBody>
+          <DialogFooter>
+            <Button disabled={switching} onClick={() => setDeleteTarget(undefined)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant="destructive"
+              busy={switching}
+              onClick={() => void deleteDraft(deleteTarget)}
+            >
+              {t('import.deleteDraft')}
+            </Button>
+          </DialogFooter>
+        </Dialog>
+      )}
 
       {draft.navigation.status === 'blocked' ? (
         <Dialog

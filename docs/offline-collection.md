@@ -301,8 +301,11 @@ destination is selected. It creates no Notes or Cards and queues no entity mutat
 
 Account-local drafts retain the raw source, unadded single-row fields, destination, source mode/format,
 Note type, column mapping, duplicate defaults and row choices, and source/preview position. Changes
-autosave; Save draft commits explicitly. Saved drafts reopen in Import, including after a cached PWA
-restart. They are preparation data, separate from Settings' synchronization outboxes. A source-copy
+autosave; Save draft commits explicitly. A new draft is stored once it has source text or an unadded
+field. Choosing a destination, note type or input mode alone creates no draft. Saved drafts reopen in
+Import, including after a cached PWA restart. Old empty records remain available in the draft list
+and are skipped when choosing what to reopen automatically. They are preparation data, separate from
+Settings' synchronization outboxes. A source-copy
 download provides a recovery option when saving fails. Browser storage eviction can still remove local
 work; device storage is not a backup.
 
@@ -316,8 +319,12 @@ No shared collection schema change or Offline Practice persistence integration i
 and collection rebuilds preserve these keys. Unknown draft formats and unreadable storage fail closed
 without deleting existing records. Account and visit checks guard reads, writes and late results;
 sign-out, session rejection and account switching revoke access while retaining the originating data.
-Compare-and-save revisions prevent a stale tab from replacing another tab's saved work. A conflicting
-preparation can be retained as a separate draft.
+Compare-and-save revisions prevent a stale tab from replacing another tab's saved work. Opening a
+saved draft updates the selected draft key without advancing its revision. A conflicting preparation
+can be retained as a separate draft. Deleting a draft requires confirmation and removes its local
+records in one transaction at the displayed revision. An interrupted delivery remains available
+for resume. Deleting a completed draft removes the local result and its Undo entry, while the
+imported Notes and Cards stay in the Deck.
 
 Duplicate matches from a complete downloaded collection are explicitly preliminary. Incomplete or
 unreadable collection data produces an unchecked state rather than an empty confirmed result. On
