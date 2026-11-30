@@ -708,15 +708,17 @@ test('handle drag places a child at the exact root insertion point in one reques
   await page.goto('/library');
   await page.getByRole('button', { name: 'Show what is inside', exact: true }).click();
   const handle = page.getByRole('button', { name: 'Drag Practice deck', exact: true });
+  // The handle can be stable before the root insertion point stops moving.
+  await expect(
+    page.locator('[data-disclosure-open="true"][data-moving="false"]').filter({ has: handle }),
+  ).toBeVisible();
   await handle.click({ trial: true });
   const box = (await handle.boundingBox())!;
   await page.mouse.move(box.x + 22, box.y + 22);
   await page.mouse.down();
   await page.mouse.move(box.x + 30, box.y + 22);
   const target = page.locator(`[data-drop-target="before:${other.id}"]`);
-  await expect(target).toBeVisible();
-  const end = (await target.boundingBox())!;
-  await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 10 });
+  await target.hover();
   await page.mouse.up();
   await expect.poll(() => moves).toEqual([{ parentId: null, beforeId: other.id }]);
   await expect.poll(() => treeReads).toBeGreaterThan(1);
