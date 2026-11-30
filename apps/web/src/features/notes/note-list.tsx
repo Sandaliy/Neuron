@@ -163,6 +163,7 @@ export function NoteListScreen({
     ...(status === '' ? {} : { status }),
     ...(cardState === '' ? {} : { cardState }),
     ...(tagFilter === '' ? {} : { tag: tagFilter }),
+    ...(category?.tagLanguage ? { tagLanguage: category.tagLanguage } : {}),
     ...(sourceFilter === '' ? {} : { source: sourceFilter }),
     sort,
   };
@@ -312,7 +313,15 @@ export function NoteListScreen({
         }
         location={deckId ? head.location : undefined}
         description={
-          category ? t(category.kind === 'tag' ? 'categories.tag' : 'categories.source') : undefined
+          category?.tagLanguage
+            ? t(
+                category.tagLanguage === 'unset'
+                  ? 'categories.languageUnset'
+                  : `lang.${category.tagLanguage}`,
+              )
+            : category
+              ? t(category.kind === 'tag' ? 'categories.tag' : 'categories.source')
+              : undefined
         }
         actions={
           <>
@@ -765,6 +774,7 @@ function VirtualNotes({
           return (
             <div
               key={note.id}
+              data-row-divider={item.index < rows.length - 1 ? '' : undefined}
               className="absolute top-0 left-0 w-full"
               style={{ transform: `translateY(${item.start - virtual.options.scrollMargin}px)` }}
             >

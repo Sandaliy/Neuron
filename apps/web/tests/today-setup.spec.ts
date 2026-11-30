@@ -165,11 +165,28 @@ test('multi-Deck Study mode explains missing skills without bulk editing', async
     }),
   );
   await page.goto('/');
+  const caughtUp = page.getByRole('heading', { name: 'You are caught up', exact: true });
+  await expect(caughtUp).toBeVisible();
   await page.getByRole('button', { name: 'Study setup', exact: true }).click();
-  await page.getByRole('combobox', { name: 'Study mode' }).selectOption('listening');
+  const mode = page.getByRole('combobox', { name: 'Study mode' });
+  await expect(
+    page.locator('[data-disclosure-open="true"][data-moving="false"]').filter({ has: mode }),
+  ).toBeVisible();
+  const listeningPlan = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/study/session' &&
+      response.request().postDataJSON()?.direction === 'listening' &&
+      response.ok(),
+  );
+  await mode.selectOption('listening');
+  await listeningPlan;
+  await expect(caughtUp).toBeVisible();
   await expect(page.getByText('Listening off in 2 decks')).toBeVisible();
   await expect(page.getByText('Deck 1, Deck 2', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Review decks', exact: true }).click();
+  const reviewDecks = page.getByRole('button', { name: 'Review decks', exact: true });
+  // Visibility alone does not account for clipping by the opening disclosure.
+  await expect(reviewDecks).toBeInViewport({ ratio: 1 });
+  await reviewDecks.click();
   await page.getByRole('dialog').getByRole('button', { name: 'Deck 2', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');

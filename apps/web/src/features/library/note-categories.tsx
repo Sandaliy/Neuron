@@ -4,9 +4,13 @@ import { defaultRangeExtractor, useWindowVirtualizer } from '@tanstack/react-vir
 import { Search } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
+import { noteTagLanguageSchema, targetLanguagesByDeck } from '@neuron/shared';
+import type { NoteTagLanguage } from '@neuron/shared';
+
 import { useTranslate } from '../../i18n/locale';
 import { describe } from '../../lib/api';
 import { useBrowseState } from '../../lib/browse-state';
+import { flatten, useDeckTree } from '../../lib/decks';
 import { noteCategoriesQuery } from '../../lib/note-categories';
 import { accountEpoch, useOffline } from '../../lib/offline';
 import { Button } from '../../ui/button';
@@ -14,6 +18,7 @@ import { Input } from '../../ui/input';
 import { BackLink, PageHeader } from '../../ui/page-header';
 import { Row, RowChevron } from '../../ui/row';
 import { Segmented } from '../../ui/segmented';
+import { Select } from '../../ui/select';
 import { EmptyState, ErrorState, SkeletonRows } from '../../ui/states';
 
 import type { NoteCategory } from '../../lib/note-categories';
@@ -21,6 +26,7 @@ import type { VirtualItem } from '@tanstack/react-virtual';
 
 interface Browse {
   kind: NoteCategory['kind'];
+  tagLanguage?: NoteTagLanguage | undefined;
   typed: string;
   returning?: { value?: string | undefined; measurements: VirtualItem[] } | undefined;
 }
@@ -32,13 +38,37 @@ export function NoteCategoriesScreen() {
   const navigate = useNavigate();
   const key = ['note-category-browse', offline.accountId, accountEpoch()];
   const [browse, update] = useBrowseState(key, initial);
+  const decks = useDeckTree();
+  const languages = useMemo(() => {
+    const rows = flatten(decks.data ?? []);
+    const byDeck = targetLanguagesByDeck(rows);
+    return [
+      ...new Set(
+        rows
+          .filter(
+            (row) =>
+              row.kind === 'deck' ||
+              (row.noteCount ?? 0) >
+                row.children.reduce((sum, child) => sum + (child.noteCount ?? 0), 0),
+          )
+          .map((row) => byDeck.get(row.id) ?? 'unset'),
+      ),
+    ].sort();
+  }, [decks.data]);
+  const tagLanguage =
+    browse.kind === 'tag'
+      ? browse.tagLanguage && languages.includes(browse.tagLanguage)
+        ? browse.tagLanguage
+        : (languages[0] ?? 'unset')
+      : undefined;
   const [search, setSearch] = useState(browse.typed.trim());
   useEffect(() => {
     const timer = setTimeout(() => setSearch(browse.typed.trim()), 200);
     return () => clearTimeout(timer);
   }, [browse.typed]);
   const categories = useInfiniteQuery({
-    ...noteCategoriesQuery(browse.kind, search),
+    ...noteCategoriesQuery(browse.kind, search, tagLanguage),
+    enabled: browse.kind === 'source' || decks.data !== undefined,
     placeholderData: () => undefined,
     gcTime: 30 * 60_000,
   });
@@ -67,6 +97,30 @@ export function NoteCategoriesScreen() {
         ]}
         onChange={(kind) => update({ kind, returning: undefined })}
       />
+      {tagLanguage &&
+        decks.data &&
+        (languages.length > 1 ? (
+          <Select
+            aria-label={t('library.targetLanguage')}
+            value={tagLanguage}
+            onChange={(event) =>
+              update({
+                tagLanguage: noteTagLanguageSchema.parse(event.currentTarget.value),
+                returning: undefined,
+              })
+            }
+          >
+            {languages.map((language) => (
+              <option key={language} value={language}>
+                {t(language === 'unset' ? 'categories.languageUnset' : `lang.${language}`)}
+              </option>
+            ))}
+          </Select>
+        ) : languages.length === 1 ? (
+          <p className="text-14 text-secondary">
+            {t(tagLanguage === 'unset' ? 'categories.languageUnset' : `lang.${tagLanguage}`)}
+          </p>
+        ) : undefined)}
       <div className="relative">
         <Search
           size={16}
@@ -98,6 +152,12 @@ export function NoteCategoriesScreen() {
         <p role="status" className="text-14 text-secondary">
           {t('offline.incomplete')}
         </p>
+      ) : tagLanguage && decks.error && !decks.data ? (
+        <ErrorState
+          message={t(describe(decks.error).key, describe(decks.error).values)}
+          retryLabel={t('common.retry')}
+          onRetry={() => void decks.refetch()}
+        />
       ) : (
         <>
           {local && (
@@ -126,14 +186,15 @@ export function NoteCategoriesScreen() {
                 </p>
                 {rows.length ? (
                   <CategoryRows
-                    key={`${browse.kind}:${search}`}
+                    key={JSON.stringify([browse.kind, tagLanguage, search])}
                     rows={rows}
                     returning={browse.returning}
                     onOpen={(value, returning) => {
                       update({ returning });
                       void navigate({
                         to: '/notes',
-                        search: { [browse.kind]: value },
+                        search:
+                          browse.kind === 'tag' ? { tag: value, tagLanguage } : { source: value },
                         state: {
                           noteCategoryOrigin: {
                             accountId: offline.accountId,
@@ -239,7 +300,8 @@ function CategoryRows({
             data-category-value={row.value}
             ref={virtual.measureElement}
             onFocusCapture={() => setFocused(row.value)}
-            className="absolute top-0 left-0 w-full pb-8"
+            data-row-divider={item.index < rows.length - 1 ? '' : undefined}
+            className="absolute top-0 left-0 w-full"
             style={{ transform: `translateY(${item.start - offset}px)` }}
           >
             <Row

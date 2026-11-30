@@ -220,8 +220,8 @@ screen gets a skeleton.
 One implementation, four ingredients: a translucent tint, a backdrop blur, a hairline border, and light
 gathering at the edge. Glass says one thing, that this surface is above the content.
 
-**Content-flow surfaces are opaque under the default `floating` scope.** Cards and list rows receive glass
-only when the user explicitly selects the `all` scope; fields and the study card remain opaque.
+**Cards and rows can carry glass under the default `all` scope.** The `floating` scope keeps these
+surfaces opaque. Fields retain their input surfaces.
 
 **Never stack two blurred layers.** A glass element inside glass drops its blur and takes an opaque
 nested tint. The rule is enforced in `global.css`, not left to discipline.
@@ -280,9 +280,9 @@ A second setting, and the reason the first rule exists.
 | `floating` | Bars, the tab bar, sheets, toasts. The default                          |
 | `all`      | Those, plus eligible cards and rows; collection hierarchies stay opaque |
 
-`floating` is the rule the system is designed around. `all` remains a device choice. Collection
-hierarchies use opaque surfaces in either scope: nesting needs stable separation and large trees must
-not pay for one blurred layer per row. `tests/performance.spec.ts` measures both scopes on every run.
+The device starts at Full with Panels and cards. An explicit choice of either scope takes precedence
+from the first paint. Collection hierarchies use a shared backdrop and keep distinct surfaces for
+folders and decks. `tests/performance.spec.ts` measures both scopes.
 
 With the effect off the scope has nothing to act on, so the group dims to 40% and its cells report
 `aria-disabled` rather than disappearing. A control that vanishes teaches nobody why it went.
@@ -472,12 +472,11 @@ Anything that has to be answered before the action goes in the footer with it: t
 recovery codes have been saved is there, because at the foot of a scrolling column it was below the
 fold while the button it unlocks was above it.
 
-**A full page form is a card in the middle too.** The signed out screens used to pin the heading to the
-top and push the form against the bottom edge, which produced "Sign in" alone at the top of an empty
-screen and the fields 500 pixels below it. The card is centred with `m-auto` rather than
-`justify-center`, because flex alignment clips the top of anything taller than the screen and there is
-no scrolling back to it; the room inside contracts while the keyboard is up, and the page reserves the
-keyboard's height underneath so the foot of the form can be scrolled to.
+Signed-out forms share a card with a stable top margin on phones. Native focus scrolling reveals
+fields, with space reserved below the card for the keyboard. On larger pointer-driven screens, the
+card centres vertically when it fits. Registration recovery codes enter as a new screen in the same
+frame, and focus moves to its heading. In two-factor setup, the QR and manual-key views share one
+body area so changing methods keeps the title and actions in place.
 
 **The tab bar leaves.** It belongs to the bottom of the screen and the keyboard has taken that. Native
 fixed positioning handles Safari's browser chrome without an additional lift. Blur, resize, pageshow,
@@ -865,10 +864,9 @@ available in the action menu, rather than repeated on every row.
 Under Panels and cards glass, Decks use translucent floating tint and a glass rim over one stationary
 blurred canvas plane shared by the Library. Folders share that plane with a denser translucent tint
 and a restrained upper structural edge, preserving their filled icon shell and semibold hierarchy.
-The plane also backs the gaps between
-rows; individual rows do not blur moving content independently. This deliberate rendering trade-off
-avoids per-row compositing: ten visible independent filters measured 31.3 fps at 4× CPU slowdown;
-the shared plane measured 59.0 fps for 500 Decks under the unchanged 55 fps budget. Default Panels only
+The plane covers the content column, including the gaps between rows. Individual rows share its blur.
+Ten visible independent filters measured 31.3 fps at 4× CPU slowdown. The shared plane measured
+59.0 fps for 500 Decks against a 55 fps budget. Panels only
 and glass-off retain opaque collection surfaces. Device effect limits still control the shared blur and saturation.
 
 Destination and Study scope pickers reuse these identities on compact 56px surfaces with indentation

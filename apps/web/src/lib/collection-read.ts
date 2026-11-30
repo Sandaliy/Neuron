@@ -10,6 +10,7 @@ import {
   recentNoteCursor,
   readRecentNoteCursor,
   recentNoteTime,
+  targetLanguagesByDeck,
 } from '@neuron/shared';
 import type {
   Card,
@@ -319,6 +320,7 @@ export async function localNotes(
     query.deckId,
     query.status,
     query.tag,
+    query.tagLanguage,
     query.source,
     query.cardState,
     query.search,
@@ -334,6 +336,7 @@ export async function localNotes(
         if (card.state === query.cardState) byNote.add(card.noteId);
       }
     const search = query.search?.toLocaleLowerCase();
+    const languages = query.tagLanguage ? targetLanguagesByDeck(projected.decks) : undefined;
     const searchable = (note: Note) => {
       let text = searchText.get(note);
       if (text === undefined) {
@@ -346,6 +349,7 @@ export async function localNotes(
       (!query.deckId || note.deckId === query.deckId) &&
       (!query.status || note.status === query.status) &&
       (!query.tag || note.tags.includes(query.tag)) &&
+      (!languages || (languages.get(note.deckId) ?? 'unset') === query.tagLanguage) &&
       (!query.source || note.source === query.source) &&
       (!search || searchable(note).includes(search)) &&
       (!query.cardState || byNote.has(note.id))
@@ -413,7 +417,10 @@ export async function localNoteCategories(
   const version = projected.browseVersion;
   const counts = new Map<string, number>();
   const search = query.search?.toLocaleLowerCase() ?? '';
+  const languages = query.tagLanguage ? targetLanguagesByDeck(projected.decks) : undefined;
   await projectRows(projected.notes, (note) => {
+    if (languages && (languages.get(note.deckId) ?? 'unset') !== query.tagLanguage)
+      return undefined;
     const values = query.kind === 'tag' ? new Set(note.tags) : [note.source];
     for (const value of values) {
       if (value && value.trim() && value.toLocaleLowerCase().includes(search))

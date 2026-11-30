@@ -147,9 +147,14 @@ test('two-factor setup survives leaving the app and coming back', async ({ page 
   await page.getByRole('button', { name: 'Two-factor authentication' }).click();
   await page.getByLabel('Your password').fill('correct horse battery staple');
   await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByRole('button', { name: 'Enter the key by hand instead' }).click();
-  const key = page.getByRole('textbox', { name: 'Enter the key by hand instead' });
+  const dialog = page.getByRole('dialog', { name: 'Two-factor authentication' });
+  await expect(dialog.getByText('Scan this with your authenticator app.')).toBeVisible();
+  const qr = await dialog.boundingBox();
+  await dialog.getByText('Enter key by hand', { exact: true }).click();
+  const key = page.getByRole('textbox', { name: 'Setup key' });
   await expect(key).toHaveValue('JBSWY3DPEHPK3PXPJBSWY3DP');
+  expect(await dialog.boundingBox()).toEqual(qr);
+  await expect(dialog.getByText('Scan this with your authenticator app.')).toBeHidden();
 
   await page.evaluate(() => {
     const visibility = (hidden: boolean) => {
@@ -168,7 +173,7 @@ test('two-factor setup survives leaving the app and coming back', async ({ page 
     window.dispatchEvent(new Event('focus'));
   });
 
-  await expect(page.getByRole('dialog', { name: 'Two-factor authentication' })).toBeVisible();
+  await expect(dialog).toBeVisible();
   await expect(key).toHaveValue('JBSWY3DPEHPK3PXPJBSWY3DP');
   await page.getByRole('button', { name: 'I have added it' }).click();
   await page.getByLabel('Six digit code').fill('123456');

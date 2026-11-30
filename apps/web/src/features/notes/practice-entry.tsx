@@ -82,6 +82,12 @@ export function PracticeEntry({
   const learning = statuses.filter((status) => status === 'learning').length;
   const unseen = statuses.length - known - learning;
   const total = statuses.length;
+  const remaining = [
+    learning > 0 ? t('practice.learningSummary', { count: learning }) : '',
+    unseen > 0 ? t('practice.unseenSummary', { count: unseen }) : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <Card className="flex flex-col gap-16">
       <div className="flex w-full flex-wrap items-center justify-between gap-8">
@@ -101,51 +107,37 @@ export function PracticeEntry({
           onRetry={summary.retry}
         />
       ) : undefined}
-      <>
-        {/*
-          The bar and its line keep their space before the saved summary
-          arrives and when there is none, so the buttons and the Notes under
-          this card never move when it lands.
-        */}
-        <div className="flex flex-col gap-8" aria-hidden={!run || undefined}>
-          <div className="h-4">
-            {run && total > 0 && (
-              <Progress value={known} max={total} label={t('practice.knownProgress')} />
-            )}
-          </div>
+      {!summary.error && (
+        <div className="flex flex-col gap-8" aria-busy={summary.pending || undefined}>
+          <Progress value={known} max={total} label={t('practice.knownProgress')} />
           <p className="h-20 truncate text-13 text-secondary tabular-nums">
-            {run && known < total
-              ? [
-                  learning > 0 ? t('practice.learningSummary', { count: learning }) : '',
-                  unseen > 0 ? t('practice.unseenSummary', { count: unseen }) : '',
-                ]
-                  .filter(Boolean)
-                  .join(' · ')
-              : ''}
+            {total
+              ? remaining || t('practice.cleared')
+              : t(summary.pending ? 'common.loading' : 'practice.notStarted')}
           </p>
         </div>
-        <div className="flex flex-col gap-8">
-          <Button
-            full
-            variant="primary"
-            aria-disabled={!available || undefined}
-            disabled={available && (summary.pending || !!summary.error)}
-            onClick={() => open('resume')}
-          >
-            {t(run ? 'practice.resume' : 'practice.start')}
-          </Button>
-          <Button
-            variant="quiet"
-            className="text-13"
-            aria-disabled={!available || undefined}
-            disabled={available && (summary.pending || !!summary.error)}
-            onClick={() => open('setup')}
-          >
-            <SlidersHorizontal size={16} aria-hidden="true" />
-            {t('practice.settings')}
-          </Button>
-        </div>
-      </>
+      )}
+      <div className="flex flex-col gap-8">
+        <Button
+          full
+          variant="primary"
+          aria-disabled={!available || undefined}
+          disabled={available && (summary.pending || !!summary.error)}
+          onClick={() => open('resume')}
+        >
+          {t(run ? 'practice.resume' : 'practice.start')}
+        </Button>
+        <Button
+          variant="quiet"
+          className="text-13"
+          aria-disabled={!available || undefined}
+          disabled={available && (summary.pending || !!summary.error)}
+          onClick={() => open('setup')}
+        >
+          <SlidersHorizontal size={16} aria-hidden="true" />
+          {t('practice.settings')}
+        </Button>
+      </div>
     </Card>
   );
 }

@@ -8,6 +8,9 @@ import {
 } from '@tanstack/react-router';
 import { lazy } from 'react';
 
+import { noteTagLanguageSchema } from '@neuron/shared';
+import type { NoteTagLanguage } from '@neuron/shared';
+
 import { Failure, NotFound } from './app/failure';
 import { PreferencesSync } from './app/preferences-sync';
 import { SessionGate } from './app/session-gate';
@@ -35,11 +38,7 @@ const SignInScreen = lazy(async () => {
 
   return { default: screen.SignInScreen };
 });
-const SignUpScreen = lazy(async () => {
-  const screen = await import('./features/auth/sign-up');
-
-  return { default: screen.SignUpScreen };
-});
+const SignUpScreen = lazyRouteComponent(() => import('./features/auth/sign-up'), 'SignUpScreen');
 const TwoFactorScreen = lazy(async () => {
   const screen = await import('./features/auth/two-factor');
 
@@ -271,6 +270,7 @@ const noteListRoute = createRoute({
   ): {
     deckId?: string;
     tag?: string;
+    tagLanguage?: NoteTagLanguage | undefined;
     source?: string;
     recent?: 'added' | 'changed';
     learning?: 'practice' | 'triage';
@@ -281,7 +281,10 @@ const noteListRoute = createRoute({
       ? { recent: search['recent'] }
       : {}),
     ...(typeof search['tag'] === 'string' && search['tag'].length > 0
-      ? { tag: search['tag'] }
+      ? {
+          tag: search['tag'],
+          tagLanguage: noteTagLanguageSchema.safeParse(search['tagLanguage']).data,
+        }
       : {}),
     ...(typeof search['source'] === 'string' && search['source'].length > 0
       ? { source: search['source'] }
@@ -297,16 +300,16 @@ const noteListRoute = createRoute({
 });
 
 function NoteListRoute() {
-  const { deckId, tag, source, recent } = useSearch({ from: noteListRoute.id });
+  const { deckId, tag, tagLanguage, source, recent } = useSearch({ from: noteListRoute.id });
   const category = tag
-    ? { kind: 'tag' as const, value: tag }
+    ? { kind: 'tag' as const, value: tag, tagLanguage }
     : source
       ? { kind: 'source' as const, value: source }
       : undefined;
 
   return (
     <NoteListScreen
-      key={`${deckId ?? 'all'}:${category?.kind ?? ''}:${category?.value ?? ''}:${recent ?? ''}`}
+      key={JSON.stringify([deckId, category?.kind, category?.value, tagLanguage, recent])}
       {...(deckId === undefined ? {} : { deckId })}
       {...(category ? { category } : {})}
       {...(recent ? { recent } : {})}

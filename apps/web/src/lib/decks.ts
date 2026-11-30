@@ -193,6 +193,8 @@ export function useDeckActions() {
   const refresh = () => {
     void client.invalidateQueries({ queryKey: DECK_TREE_KEY }).catch(() => undefined);
   };
+  const refreshScopedTags = () =>
+    void client.invalidateQueries({ predicate: (query) => query.meta?.['scopedTags'] === true });
 
   const create = useMutation({
     onMutate: () => client.cancelQueries({ queryKey: DECK_TREE_KEY, exact: true }),
@@ -368,6 +370,7 @@ export function useDeckActions() {
       // Today obtains admission directly, after the configuration write settles.
       void client.invalidateQueries({ queryKey: DECK_TREE_KEY, refetchType: 'none' });
       if (_input.settings?.ladder) void client.invalidateQueries({ queryKey: ['notes'] });
+      else refreshScopedTags();
       void client.invalidateQueries({ queryKey: ['study-plan'] });
     },
   });
@@ -387,7 +390,10 @@ export function useDeckActions() {
         method: 'POST',
         body: { parentId: input.parentId, beforeId: input.beforeId ?? null },
       }),
-    onSuccess: refresh,
+    onSuccess: () => {
+      refresh();
+      refreshScopedTags();
+    },
   });
 
   const reorder = useMutation({
@@ -401,13 +407,19 @@ export function useDeckActions() {
 
   const remove = useMutation({
     mutationFn: (id: string) => request<{ deleted: number }>(`/decks/${id}`, { method: 'DELETE' }),
-    onSuccess: refresh,
+    onSuccess: () => {
+      refresh();
+      refreshScopedTags();
+    },
   });
 
   const restore = useMutation({
     mutationFn: (id: string) =>
       request<{ restored: number }>(`/decks/${id}/restore`, { method: 'POST' }),
-    onSuccess: refresh,
+    onSuccess: () => {
+      refresh();
+      refreshScopedTags();
+    },
   });
 
   return { create, rename, update, move, reorder, remove, restore };

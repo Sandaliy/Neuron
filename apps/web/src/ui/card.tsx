@@ -12,10 +12,8 @@ import type { ReactNode } from 'react';
  * A block of content on the canvas. The default container.
  *
  * It carries `data-g="card"` and names no surface of its own, which is what
- * makes the glass scope setting reach it. The stylesheet paints it: opaque at
- * the default scope, blurred when the setting says panels and cards. Written
- * with `bg-card` here instead, a utility beat the stylesheet and the setting
- * moved everything except the cards, which is most of the interface.
+ * makes the glass scope setting reach it. The stylesheet paints it opaque
+ * with Panels only and applies the selected effect with Panels and cards.
  */
 export function Card({
   children,

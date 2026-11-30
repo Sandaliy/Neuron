@@ -666,26 +666,22 @@ function ImportEditor({
           )
         }
         actions={
-          <>
-            <Button variant="quiet" onClick={() => setPrompt(true)}>
-              {t('import.copyPrompt')}
-            </Button>
-            <Menu label={t('import.more')}>
-              <MenuItem onSelect={saveSource}>{t('import.saveSource')}</MenuItem>
-              <MenuItem
-                disabled={switching || (stage.kind === 'importing' && !stage.failed)}
-                onSelect={() => void chooseDraft()}
-              >
-                {t('import.newDraft')}
-              </MenuItem>
-            </Menu>
-          </>
+          <Menu label={t('import.more')}>
+            <MenuItem onSelect={() => setPrompt(true)}>{t('import.copyPrompt')}</MenuItem>
+            <MenuItem onSelect={saveSource}>{t('import.saveSource')}</MenuItem>
+            <MenuItem
+              disabled={switching || (stage.kind === 'importing' && !stage.failed)}
+              onSelect={() => void chooseDraft()}
+            >
+              {t('import.newDraft')}
+            </MenuItem>
+          </Menu>
         }
       />
 
-      <div className="flex flex-col gap-8">
-        <div className="flex min-h-44 flex-wrap items-center gap-x-12 gap-y-4">
-          <p role="status" className="text-14 text-secondary">
+      <div className="flex flex-col rounded-12 border border-subtle bg-input px-12">
+        <div className="flex min-h-44 items-center justify-between gap-8">
+          <p role="status" className="min-w-0 py-8 text-13 text-secondary">
             {t(
               draft.status === 'failed'
                 ? draft.conflict
@@ -700,6 +696,7 @@ function ImportEditor({
           </p>
           <Button
             variant="text"
+            className="shrink-0"
             busy={draft.status === 'saving' || switching}
             onClick={() => void draft.persist()}
           >
@@ -707,9 +704,9 @@ function ImportEditor({
           </Button>
         </div>
         {storageFailed ? (
-          <p className="text-14 text-error">{t('import.draftsUnavailable')}</p>
+          <p className="pb-8 text-14 text-error">{t('import.draftsUnavailable')}</p>
         ) : undefined}
-        <div className="flex flex-wrap gap-8 empty:hidden">
+        <div className="flex flex-wrap gap-8 pb-8 empty:hidden">
           {draft.conflict &&
           (!draft.draft.delivery ||
             draft.draft.delivery.attempt.batchId !== draft.committedAttempt.current) ? (
@@ -723,7 +720,7 @@ function ImportEditor({
           ) : undefined}
         </div>
         {saved.length > 0 ? (
-          <Disclosure title={t('import.savedDrafts')}>
+          <Disclosure title={t('import.savedDrafts')} className="border-t border-subtle">
             <div className="flex flex-col gap-8 py-8">
               {saved.map((entry, index) => (
                 <Button
@@ -750,7 +747,6 @@ function ImportEditor({
       <fieldset className="contents" disabled={switching} aria-busy={switching}>
         {stage.kind === 'source' ? (
           <ImportSource
-            scoped={deckId !== undefined}
             decks={tree}
             deck={deck}
             raw={raw}

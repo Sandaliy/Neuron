@@ -31,7 +31,6 @@ export function fieldLabelKey(field: string): MessageKey {
 
 export function ImportSource({
   decks,
-  scoped = false,
   deck,
   raw,
   noteType,
@@ -47,7 +46,6 @@ export function ImportSource({
   onNoteType,
   onRead,
 }: {
-  readonly scoped?: boolean;
   readonly decks: readonly DeckNode[];
   readonly deck: string;
   readonly raw: string;
@@ -73,7 +71,6 @@ export function ImportSource({
   const [confirmExample, setConfirmExample] = useState(false);
   const [exampleOpen, setExampleOpen] = useState(false);
   const [fieldsOpen, setFieldsOpen] = useState(false);
-  const [destinationOpen, setDestinationOpen] = useState(false);
   const leftField = noteType === 'vocab' ? 'term' : noteType === 'basic' ? 'front' : 'text';
   const rightField = noteType === 'vocab' ? 'translation' : 'back';
   const exampleFields =
@@ -165,24 +162,9 @@ export function ImportSource({
 
   return (
     <div className="flex flex-col gap-20">
-      {scoped && deck ? (
-        <Disclosure
-          title={t('collection.changeDestination')}
-          open={destinationOpen}
-          onOpenChange={setDestinationOpen}
-        >
-          <FormField label={t('import.deck')}>
-            {(props) => <CollectionPicker {...props} tree={decks} value={deck} onChange={onDeck} />}
-          </FormField>
-        </Disclosure>
-      ) : (
-        <>
-          {' '}
-          <FormField label={t('import.deck')}>
-            {(props) => <CollectionPicker {...props} tree={decks} value={deck} onChange={onDeck} />}
-          </FormField>
-        </>
-      )}
+      <FormField label={t('import.deck')}>
+        {(props) => <CollectionPicker {...props} tree={decks} value={deck} onChange={onDeck} />}
+      </FormField>
       <FormField label={t('import.noteType')}>
         {(props) => (
           <Select

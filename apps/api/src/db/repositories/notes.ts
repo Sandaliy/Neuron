@@ -18,6 +18,7 @@ import type {
   RestoreNoteResult,
   NoteCategoryQuery,
   NoteCategoryPage,
+  NoteTagLanguage,
 } from '@neuron/shared';
 
 import { cards, decks, noteTypes, notes, user } from '../schema/index.js';
@@ -56,6 +57,7 @@ export interface ListNotes {
   readonly includeSubtree?: boolean | undefined;
   readonly status?: NoteStatus | undefined;
   readonly tag?: string | undefined;
+  readonly tagLanguage?: NoteTagLanguage | undefined;
   /** Where the notes came from, as it was recorded on the import. */
   readonly source?: string | undefined;
   /** Notes holding at least one card in this state. */
@@ -244,19 +246,25 @@ function escapeLike(value: string): string {
 }
 
 /** Browse and metadata counts share the same live parent-link boundary. */
-function liveNoteConditions(userId: string) {
+function liveNoteConditions(userId: string, tagLanguage?: NoteTagLanguage) {
+  const rootLanguage = tagLanguage ? sql`, settings ->> 'targetLanguage'` : sql``;
+  const inheritedLanguage = tagLanguage
+    ? sql`, coalesce(child.settings ->> 'targetLanguage', parent.target_language)`
+    : sql``;
   return [
     eq(notes.userId, userId),
     isNull(notes.deletedAt),
     isNull(notes.purgedAt),
     sql`${notes.deckId} in (
-      with recursive live_decks(id) as (
-        select id from decks where user_id = ${userId} and parent_id is null
+      with recursive live_decks(id${tagLanguage ? sql`, target_language` : sql``}) as (
+        select id${rootLanguage} from decks where user_id = ${userId} and parent_id is null
           and deleted_at is null and purged_at is null
         union
-        select child.id from decks child join live_decks parent on child.parent_id = parent.id
+        select child.id${inheritedLanguage}
+        from decks child join live_decks parent on child.parent_id = parent.id
         where child.user_id = ${userId} and child.deleted_at is null and child.purged_at is null
       ) select id from live_decks
+      ${tagLanguage === 'unset' ? sql`where target_language is null` : tagLanguage ? sql`where target_language = ${tagLanguage}` : sql``}
     )`,
   ];
 }
@@ -266,7 +274,7 @@ export function noteBrowseStatement(tx: Tx, userId: string, query: ListNotes) {
   const limit = Math.min(query.limit ?? 50, MAX_NOTE_PAGE_SIZE);
   // Deleting a collection retains its Notes for recovery. Browse only the
   // live hierarchy, following parent links rather than legacy cached paths.
-  const conditions = liveNoteConditions(userId);
+  const conditions = liveNoteConditions(userId, query.tagLanguage);
 
   if (query.deckId !== undefined) {
     if (query.includeSubtree === false) {
@@ -358,7 +366,7 @@ export function noteCategoryStatement(userId: string, query: NoteCategoryQuery) 
   return sql`with grouped as (
     select category.value, count(*)::integer as count
     from ${notes} cross join ${values}
-    where ${and(...liveNoteConditions(userId))}
+    where ${and(...liveNoteConditions(userId, query.tagLanguage))}
       and btrim(category.value, ${CATEGORY_WHITESPACE}) <> ''
       ${query.search ? sql`and category.value collate "default" ilike ${`%${escapeLike(query.search)}%`} escape '!'` : sql``}
     group by category.value

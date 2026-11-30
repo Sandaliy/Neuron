@@ -3,6 +3,8 @@ import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { noteTagLanguageSchema } from '@neuron/shared';
+
 import { accountQuery } from './lib/account';
 import { ApiFailure } from './lib/api';
 import { deckTreeQuery } from './lib/decks';
@@ -114,10 +116,11 @@ function warmUp(path = window.location.pathname, search = window.location.search
     const params = new URLSearchParams(search);
     const deckId = params.get('deckId');
     const tag = params.get('tag');
+    const tagLanguage = noteTagLanguageSchema.safeParse(params.get('tagLanguage')).data;
     const source = params.get('source');
     const list = noteListQuery({
       ...(deckId ? { deckId } : {}),
-      ...(tag ? { tag } : source ? { source } : {}),
+      ...(tag ? { tag, tagLanguage } : source ? { source } : {}),
       sort:
         params.get('recent') === 'added'
           ? 'created-desc'

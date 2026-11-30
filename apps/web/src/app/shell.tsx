@@ -111,20 +111,21 @@ export function Shell() {
     });
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <div aria-hidden="true" data-collection-backdrop="" />
+    <div className="flex min-h-dvh flex-col [--shell-width:720px]">
       <div aria-hidden="true" data-safe-area-cover="" />
+      <div aria-hidden="true" data-collection-backdrop="" />
       {/*
         Routes mount their own screen, keyed by path, so this layout stays put
         and each screen arrives once. The data-arrival attribute says from
         where; the stylesheet moves the screen and nothing inside it. Entrance only: a
         cached screen is readable at once instead of waiting for the old one.
+        Keep the shell insets out of transitions, including during reduced motion.
       */}
       <main
         key={match?.pathname}
         data-shell-content=""
         data-arrival={arrival.kind}
-        className="relative z-10 mx-auto w-full max-w-[720px] grow px-20 pt-[calc(var(--safe-top)+12px)] pb-[calc(var(--safe-bottom)+var(--bar-height)+40px+var(--keyboard-inset))] sm:pt-[calc(var(--safe-top)+24px)]"
+        className="relative z-10 mx-auto w-full max-w-[var(--shell-width)] grow px-20 pt-[calc(var(--safe-top)+12px)] pb-[calc(var(--safe-bottom)+var(--bar-height)+40px+var(--keyboard-inset))] transition-none sm:pt-[calc(var(--safe-top)+24px)]"
       >
         <Suspense
           fallback={

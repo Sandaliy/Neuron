@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark" data-glass="full" data-gscope="floating">
+<html lang="en" data-theme="dark" data-glass="full" data-gscope="all">
   <head>
     <meta charset="utf-8" />
     <!--
@@ -181,7 +181,7 @@
 
           var scope = localStorage.getItem('neuron.glass-scope');
 
-          root.dataset.gscope = scope === 'all' ? 'all' : 'floating';
+          root.dataset.gscope = scope === 'floating' ? 'floating' : 'all';
 
           if (localStorage.getItem('neuron.motion') === 'reduce') {
             root.dataset.motion = 'reduce';

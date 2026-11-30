@@ -62,6 +62,7 @@ export function noteRoutes(): Hono<RequestBindings> {
         includeSubtree: query.subtree,
         status: query.status,
         tag: query.tag,
+        tagLanguage: query.tagLanguage,
         source: query.source,
         cardState: query.cardState,
         search: query.search,

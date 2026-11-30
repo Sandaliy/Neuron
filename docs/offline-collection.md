@@ -201,6 +201,12 @@ Repeated copies of a tag on one Note count once. Each category opens the existin
 with normal content search, ordering and compatible filters. A new category selection starts a new
 browse entry; Note editor return and reconnection retain that entry's filters and scroll state.
 
+Tags are scoped by the Deck's resolved learning language. A Deck's own language takes precedence over
+its nearest configured ancestor. Decks without a resolved language appear under Language not set.
+The language travels with the exact tag to the Note browser. Sources keep account-wide scope.
+Changing a Deck's language or moving an inheriting Deck reclassifies its tags on the next read.
+Existing tag values and Note relationships are preserved.
+
 Online `GET /notes/categories` aggregates only authenticated, synchronized live Notes under live parent
 links. It does not fetch Note fields or Cards into the browser. Category search is literal and case
 insensitive; grouping and cursor ordering preserve distinct saved values. Pages default to 100 values

@@ -308,6 +308,8 @@ test('Tags & Sources counts local tag edits, preserves selection through reconne
   await expect(page.getByText('Offline results from this device.', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'original Notes: 1', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'local category Notes: 1', exact: true }).click();
+  await expect(page).toHaveURL(/tagLanguage=unset/);
+  await expect(page.getByText('Language not set', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: /^Filters/ }).click();
   await expect(page.getByRole('combobox', { name: 'Tag or topic', exact: true })).toHaveValue(
     'local category',

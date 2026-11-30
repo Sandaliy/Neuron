@@ -685,7 +685,9 @@ function patchCreation(creation: PendingNoteCreate) {
       !exists &&
       (!params.get('deckId') || params.get('deckId') === note.deckId) &&
       (!params.get('sort') || params.get('sort') === 'created') &&
-      !['search', 'status', 'tag', 'source', 'cardState'].some((name) => params.has(name)) &&
+      !['search', 'status', 'tag', 'tagLanguage', 'source', 'cardState'].some((name) =>
+        params.has(name),
+      ) &&
       !pages.pages.at(-1)?.nextCursor;
     if (!exists && !append) continue;
     client?.setQueryData<ListPages>(key, {
