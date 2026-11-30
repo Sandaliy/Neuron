@@ -19,6 +19,7 @@ import { flatten, useDeckTree } from '../../lib/decks';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { BackLink, PageHeader } from '../../ui/page-header';
+import { Range } from '../../ui/range';
 import { Segmented } from '../../ui/segmented';
 import { ErrorState, SkeletonRows } from '../../ui/states';
 import { Switch } from '../../ui/switch';
@@ -171,9 +172,9 @@ function PlanForm({
   const setDayMinutes = (value: string) =>
     setMinutes((previous) => previous.map((old, index) => (index === day ? value : old)));
   const allocation = (share: number) =>
-    t('plan.minuteValue', {
-      minutes: numeric.format((Number(selectedMinutes) * share) / 100),
-    });
+    validMinutes
+      ? t('plan.minuteValue', { minutes: numeric.format((Number(selectedMinutes) * share) / 100) })
+      : '–';
   const selectedLabel = t(`plan.weekday.${day}`);
   const usesSharedTime =
     hasUnspecifiedDecks || languages.some((language) => !Number(shares[language]));
@@ -202,8 +203,8 @@ function PlanForm({
         }
       />
       <fieldset className="min-w-0">
-        <legend className="mb-12 text-20 font-medium text-primary">{t('plan.week')}</legend>
-        <div className="grid grid-cols-7 overflow-hidden rounded-12 border border-subtle bg-card">
+        <legend className="mb-12 text-20 font-semibold text-primary">{t('plan.week')}</legend>
+        <div className="grid grid-cols-7 gap-4 rounded-12 border border-subtle bg-sunken p-4">
           {weekdays.map((index, position) => (
             <button
               type="button"
@@ -214,10 +215,10 @@ function PlanForm({
               })}
               aria-pressed={day === index}
               onClick={() => setDay(index)}
-              className="flex min-h-72 min-w-0 flex-col items-center justify-center gap-4 text-14 text-secondary hover:bg-raised aria-pressed:bg-selected aria-pressed:text-accent focus-visible:outline-offset-[-2px]"
+              className="flex min-h-56 min-w-0 flex-col items-center justify-center rounded-8 text-14 text-secondary hover:bg-raised aria-pressed:bg-card aria-pressed:text-accent aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-accent focus-visible:outline-offset-[-2px]"
             >
               <span>{dayLabels.format(Date.UTC(2024, 0, 1 + position))}</span>
-              <span className="font-semibold tabular-nums" aria-hidden="true">
+              <span className="text-17 font-semibold tabular-nums" aria-hidden="true">
                 {minutes[index] || '–'}
               </span>
             </button>
@@ -236,18 +237,27 @@ function PlanForm({
             >
               <Minus size={16} aria-hidden="true" />
             </Button>
-            <Input
-              id={minutesId}
-              className="w-72 px-8 text-center [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
-              type="number"
-              min={0}
-              max={1440}
-              required
-              inputMode="numeric"
-              value={selectedMinutes}
-              disabled={!editable}
-              onChange={(event) => setDayMinutes(event.currentTarget.value)}
-            />
+            <span className="relative">
+              <Input
+                id={minutesId}
+                className="w-96 pr-40 pl-8 text-right tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+                type="number"
+                min={0}
+                max={1440}
+                required
+                inputMode="numeric"
+                value={selectedMinutes}
+                disabled={!editable}
+                aria-describedby={`${minutesId}-unit`}
+                onChange={(event) => setDayMinutes(event.currentTarget.value)}
+              />
+              <span
+                id={`${minutesId}-unit`}
+                className="pointer-events-none absolute inset-y-0 right-8 flex items-center text-14 text-secondary"
+              >
+                {t('plan.minutesUnit')}
+              </span>
+            </span>
             <Button
               className="w-44 px-0"
               aria-label={t('plan.moreTime')}
@@ -294,7 +304,7 @@ function PlanForm({
       </fieldset>
       {languages.length > 0 && (
         <section className="flex min-w-0 flex-col gap-12" aria-labelledby="plan-languages">
-          <h2 id="plan-languages" className="text-20 font-medium text-primary">
+          <h2 id="plan-languages" className="text-20 font-semibold text-primary">
             {t('plan.mode')}
           </h2>
           <Segmented
@@ -315,15 +325,32 @@ function PlanForm({
               languages.map((language) => {
                 const name = t(`lang.${language}`);
                 const share = Number(shares[language] || 0);
+                const minutesForLanguage =
+                  share || total >= 100 ? allocation(share) : t('plan.shared');
+                const setShare = (value: string) => {
+                  setAllocationEdited(true);
+                  setShares((previous) => ({ ...previous, [language]: value }));
+                };
                 return (
-                  <label
+                  <div
                     key={language}
-                    className="grid min-h-56 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-8 py-4"
+                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-16 py-8"
                   >
-                    <span className="text-15 text-primary">{name}</span>
-                    <span className="text-right text-15 text-secondary tabular-nums">
-                      {share || total >= 100 ? allocation(share) : t('plan.shared')}
-                    </span>
+                    <div className="col-span-2 flex items-baseline justify-between gap-8 text-15">
+                      <span className="font-semibold text-primary">{name}</span>
+                      <span className="tabular-nums text-secondary">{minutesForLanguage}</span>
+                    </div>
+                    <Range
+                      data-plan-share=""
+                      aria-label={t('plan.adjustShare', { language: name })}
+                      aria-valuetext={t('plan.shareValue', { share, time: minutesForLanguage })}
+                      min={0}
+                      max={100}
+                      value={Math.max(0, Math.min(100, share))}
+                      className="min-h-44 disabled:cursor-not-allowed disabled:opacity-40"
+                      disabled={!editable}
+                      onValueChange={(value) => setShare(String(value))}
+                    />
                     <span className="relative">
                       <Input
                         type="number"
@@ -332,14 +359,10 @@ function PlanForm({
                         inputMode="numeric"
                         placeholder="0"
                         aria-label={t('plan.shareLabel', { language: name })}
-                        className="w-72 pr-24 pl-8 text-right [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+                        className="w-72 border-transparent bg-sunken py-8 pr-24 pl-8 text-right tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
                         disabled={!editable}
                         value={shares[language] ?? ''}
-                        onChange={(event) => {
-                          const value = event.currentTarget.value;
-                          setAllocationEdited(true);
-                          setShares((previous) => ({ ...previous, [language]: value }));
-                        }}
+                        onChange={(event) => setShare(event.currentTarget.value)}
                       />
                       <span
                         aria-hidden="true"
@@ -348,7 +371,7 @@ function PlanForm({
                         %
                       </span>
                     </span>
-                  </label>
+                  </div>
                 );
               })
             ) : (
@@ -359,7 +382,7 @@ function PlanForm({
                 <strong className="font-semibold text-primary">{allocation(100)}</strong>
               </div>
             )}
-            {mode === 'allocated' && (
+            {mode === 'allocated' && total !== 100 && (
               <div
                 role="status"
                 className="flex min-h-44 items-center justify-between gap-8 py-8 text-15"

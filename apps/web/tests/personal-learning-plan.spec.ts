@@ -16,7 +16,8 @@ test('shows measured progress and changes the attribution group', async ({ page 
   await page
     .getByRole('button', { name: 'Dec 1 · estimated 7.7 min · planned 15 min' })
     .press('Enter');
-  await expect(page.getByText('Est. 7.7 min', { exact: true })).toBeVisible();
+  await expect(page.getByText('Est. 7.7 min to review', { exact: true })).toBeVisible();
+  await expect(page.getByText('15 min planned', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Overdue and recall' }).click();
   await expect(page.getByText('Estimated to clear by Dec 2', { exact: false })).toBeVisible();
   await page.getByRole('combobox', { name: 'Group progress by' }).selectOption('source');
@@ -67,11 +68,16 @@ test('validates and saves the weekday plan and language shares', async ({ page }
   await page.getByRole('button', { name: 'Monday · 22 min' }).click();
   const carry = page.getByRole('switch', { name: 'Carry over unused minutes' });
   await carry.click();
-  const mode = page.getByRole('radio', { name: 'Set shares' });
+  const mode = page.getByRole('radio', { name: 'Split by language' });
   await mode.focus();
   await mode.press('Space');
   const submit = page.getByRole('button', { name: 'Save', exact: true });
   await page.getByLabel('German (%)', { exact: true }).fill('70');
+  const share = page.getByRole('slider', { name: 'Adjust German share' });
+  await expect(share).toHaveValue('70');
+  await share.press('ArrowLeft');
+  await expect(page.getByLabel('German (%)', { exact: true })).toHaveValue('69');
+  await share.press('ArrowRight');
   const english = page.getByLabel('English (%)', { exact: true });
   await english.fill('40');
   await expect(page.getByText('Shares must add up to 100% or less.')).toBeVisible();

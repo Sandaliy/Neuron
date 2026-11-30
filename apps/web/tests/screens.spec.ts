@@ -109,8 +109,9 @@ for (const theme of THEMES) {
         decks: decksWithSettings({ d3: { targetLanguage: 'de' }, d7: { targetLanguage: 'en' } }),
       });
       await page.goto('/settings/learning-plan');
-      await page.getByText('Set shares', { exact: true }).click();
+      await page.getByText('Split by language', { exact: true }).click();
       await page.getByLabel('German (%)', { exact: true }).fill('60');
+      await page.getByLabel('German (%)', { exact: true }).blur();
       await expect(page.getByText('Shared time · 40%')).toBeVisible();
       await settle(page);
       await expect(page).toHaveScreenshot(`learning-plan-${theme}.png`, { fullPage: true });

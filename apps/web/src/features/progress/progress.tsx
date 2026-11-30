@@ -82,7 +82,7 @@ export function ProgressScreen() {
               <h2 id="progress-activity" className="text-20 font-medium text-primary">
                 {t('progress.activity')}
               </h2>
-              <div className="[&_label]:whitespace-nowrap">
+              <div className="min-w-[9rem]">
                 <Segmented
                   label={t('progress.activity')}
                   value={period}
@@ -333,23 +333,25 @@ export function Workload({
       <Card className="flex flex-col gap-16">
         {selected && hasReviews ? (
           <>
-            <div
-              aria-live="polite"
-              className="flex flex-wrap items-baseline justify-between gap-x-12 gap-y-4"
-            >
+            <div aria-live="polite" className="flex flex-col gap-8">
               <strong className="text-17 font-medium text-primary">
                 {currentDay === 0 ? t('today.title') : dates.format(new Date(selected.date))}
               </strong>
-              <span className="flex items-center gap-8 text-15 text-primary">
-                <span aria-hidden="true" className="size-8 rounded-full bg-fill-accent" />
-                {t('progress.forecastMinutes', { minutes: minutes(selected.minutes) })}
-              </span>
-              <span className="flex items-center gap-8 text-15 text-secondary">
-                <span aria-hidden="true" className="h-4 w-12 rounded-full border border-strong" />
-                {t(currentDay === 0 ? 'progress.minutesLeft' : 'progress.plannedMinutes', {
-                  minutes: minutes(selected.plannedMinutes),
-                })}
-              </span>
+              <div className="flex flex-wrap items-baseline gap-x-16 gap-y-4">
+                <span className="inline-flex items-center gap-8 text-14 font-semibold text-primary">
+                  <span aria-hidden="true" className="size-12 shrink-0 rounded-full bg-accent" />
+                  {t('progress.forecastMinutes', { minutes: minutes(selected.minutes) })}
+                </span>
+                <span className="inline-flex items-center gap-8 text-14 text-secondary">
+                  <span
+                    aria-hidden="true"
+                    className="size-12 shrink-0 rounded-full border border-current"
+                  />
+                  {t(currentDay === 0 ? 'progress.minutesLeft' : 'progress.plannedMinutes', {
+                    minutes: minutes(selected.plannedMinutes),
+                  })}
+                </span>
+              </div>
             </div>
             <div
               role="group"
@@ -370,19 +372,24 @@ export function Workload({
                     aria-label={label}
                     aria-pressed={index === currentDay}
                     onClick={() => setOffset(index)}
-                    className="flex min-w-0 flex-col items-center gap-8 rounded-12 py-8 text-14 text-secondary hover:bg-raised aria-pressed:bg-selected aria-pressed:font-semibold aria-pressed:text-primary"
+                    className="flex min-w-0 flex-col items-center gap-8 rounded-8 py-8 text-14 text-secondary hover:bg-raised aria-pressed:bg-fill-accent-quiet aria-pressed:font-semibold aria-pressed:text-accent"
                   >
-                    <span aria-hidden="true" className="relative block h-72 w-2/3">
+                    <span
+                      aria-hidden="true"
+                      className="flex h-72 w-full max-w-56 items-end justify-center gap-4 border-b border-subtle px-4"
+                    >
                       <span
-                        className="absolute inset-x-0 bottom-0 rounded-8 bg-fill-accent"
+                        className="w-full max-w-20 rounded-t-8 bg-accent"
                         style={{ height: `${(100 * day.minutes) / max}%` }}
                       />
                       <span
-                        className="absolute inset-x-0 h-4 rounded-full border border-strong bg-card"
-                        style={{ bottom: `${(100 * day.plannedMinutes) / max}%` }}
+                        className={`w-full max-w-20 rounded-t-8 border border-b-0 border-secondary ${day.plannedMinutes === 0 ? 'invisible' : ''}`}
+                        style={{ height: `${(100 * day.plannedMinutes) / max}%` }}
                       />
                     </span>
-                    <span aria-hidden="true">{weekdays.format(date)}</span>
+                    <span aria-hidden="true">
+                      {index === 0 ? t('today.title') : weekdays.format(date)}
+                    </span>
                   </button>
                 );
               })}
