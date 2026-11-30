@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/test';
 
-import { useFixtures as installFixtures, usePreferences as installPreferences } from './fixtures';
+import {
+  decksWithSettings,
+  useFixtures as installFixtures,
+  usePreferences as installPreferences,
+} from './fixtures';
 
 import type { Page } from '@playwright/test';
 
@@ -26,7 +30,7 @@ const OPEN = { allowed: 8, reason: 'withinBudget' };
 
 async function withPlan(
   page: Page,
-  wave: Partial<typeof WAVE> = {},
+  wave: Partial<typeof WAVE> & { order?: 'rank' } = {},
   decision: { allowed: number; reason: string } = OPEN,
 ) {
   await page.route(
@@ -154,4 +158,49 @@ test('Today names the wave instead of every new Note in the Deck', async ({ page
 
   await expect(page.getByText('2 to review · wave 3: 32 new', { exact: true })).toBeVisible();
   await expect(page.getByText('2 to review · 40 new', { exact: true })).toHaveCount(0);
+});
+
+test('a Deck saves its wave order and discards the old wave summary', async ({ page }) => {
+  const decks = decksWithSettings({});
+  const children = (row: Record<string, unknown>) => row['children'] as Record<string, unknown>[];
+  const deck = children(children(decks[0]!)[0]!)[0]!;
+  const wave: { order?: 'rank'; number?: number } = {};
+  await installPreferences(page, { theme: 'dark', locale: 'en' });
+  await installFixtures(page, { decks });
+  await withPlan(page, wave);
+  await page.route(
+    (url) => url.pathname === '/api/decks/d3',
+    async (route) => {
+      if (route.request().method() !== 'PATCH') return route.fallback();
+      expect(route.request().postDataJSON()).toEqual({ waveOrder: 'rank' });
+      deck['waveOrder'] = 'rank';
+      wave.order = 'rank';
+      wave.number = 1;
+      await route.fulfill({ json: { deck } });
+    },
+  );
+  await deckAfterToday(page);
+  await expect(page.getByRole('heading', { name: 'Wave 3 of 60' })).toBeVisible();
+
+  const openOrder = async () => {
+    await page.getByRole('button', { name: 'Deck options' }).click();
+    await page.getByRole('menuitem', { name: 'Learning wave order' }).click();
+  };
+  const dialog = page.getByRole('dialog', { name: 'Learning wave order' });
+  const source = dialog.getByRole('radio', { name: 'Source order' });
+  const rank = dialog.getByRole('radio', { name: 'Frequency rank' });
+  const save = dialog.getByRole('button', { name: 'Save' });
+  await openOrder();
+  await expect(source).toBeChecked();
+  await expect(save).toBeDisabled();
+  await dialog.getByText('Frequency rank', { exact: true }).click();
+  await save.click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Wave 3 of 60' })).toBeHidden();
+  await openOrder();
+  await expect(rank).toBeChecked();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+  await deckAfterToday(page);
+  await expect(page.getByRole('heading', { name: 'Wave 1 of 60' })).toBeVisible();
 });

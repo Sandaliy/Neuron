@@ -177,6 +177,69 @@ describe.skipIf(!database)(
         await compare({ direction, minutes: 5, newCards: 'override', targetLanguage: 'en' });
       });
     }
+
+    it('downloads a Deck’s wave order and plans the same ranked import offline', async () => {
+      const deck = await repositories.decks.create({ name: 'Ranked import', parentId: folder });
+      await json(
+        await server.request('/api/imports', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            deckId: deck.id,
+            source: 'Frequency list',
+            notes: Array.from({ length: 55 }, (_, index) => ({
+              noteType: 'basic',
+              rank: 54 - index,
+              fields: { front: `Word ${54 - index}`, back: `Meaning ${54 - index}` },
+            })),
+          }),
+        }),
+        201,
+      );
+      const body: Partial<DailyStudySessionRequest> = { deckIds: [deck.id], newCards: 'override' };
+      const time = new Date(Date.now() + 1000).toISOString();
+      current = await download();
+      const sourceRevision = current.cursor;
+      const source = await compare(body, time);
+      expect(source.cards.length).toBeGreaterThan(0);
+      const admittedRanks = (plan: typeof source) =>
+        plan.cards.map((card) => plan.notes.find((note) => note.id === card.noteId)?.rank);
+      expect(admittedRanks(source)[0]).toBe(54);
+
+      const patch = (id: string, data: unknown) =>
+        server.request(`/api/decks/${id}`, {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(data),
+        });
+      expect((await patch(folder, { waveOrder: 'rank' })).status).toBe(400);
+      expect((await patch(deck.id, { waveOrder: 'alpha' })).status).toBe(400);
+      await json(await patch(deck.id, { waveOrder: 'rank' }), 200);
+      // Older clients can still replace their Deck settings.
+      await json(await patch(deck.id, { settings: null }), 200);
+      const delta = await json<PullSyncResult>(
+        await server.request(`/api/sync?since=${sourceRevision}`),
+        200,
+      );
+      expect(delta.changes).toHaveLength(1);
+      expect(delta.changes[0]).toMatchObject({
+        entity: 'decks',
+        id: deck.id,
+        row: { waveOrder: 'rank', settings: null },
+      });
+      current = await download();
+      const ranked = await compare(body, time);
+      expect(ranked.waves[0]).toMatchObject({ order: 'rank', count: 2, waiting: 50 });
+      expect(ranked.newCount).toBe(source.newCount);
+      expect(admittedRanks(ranked)).toEqual(
+        Array.from({ length: ranked.newCount }, (_, index) => index),
+      );
+
+      await json(await patch(deck.id, { waveOrder: 'source' }), 200);
+      current = await download();
+      const restored = await compare(body, time);
+      expect(admittedRanks(restored)).toEqual(admittedRanks(source));
+    });
     it('matches default participation, Folder inheritance and temporary paused scope', async () => {
       expect((await compare({})).scopeDeckIds).not.toContain(paused);
       await compare({ deckId: folder });

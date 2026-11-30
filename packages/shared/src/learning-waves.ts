@@ -5,8 +5,8 @@ import type { WorkloadCard } from '@neuron/core';
 /**
  * Learning waves: a Deck's new material, cut into finite pieces.
  *
- * A Deck's Notes in Study are taken in creation order, which for an import is
- * the order of the file, and cut into waves of {@link WAVE_SIZE}. The wave now
+ * A Deck's Notes in Study are ordered by source or frequency rank and cut into
+ * waves of {@link WAVE_SIZE}. The wave now
  * entering Study is the first one that still holds a Note with no answered
  * Card. Nothing is stored: every device works the waves out from the Cards it
  * plans with, so the server and an offline plan agree by construction.
@@ -14,7 +14,7 @@ import type { WorkloadCard } from '@neuron/core';
  * A wave decides which new Cards fill the places the workload throttle allows,
  * never how many places there are. Inside a wave, Unsure Notes come before New
  * ones, so a quick check settles them early. Nothing moves further than one
- * wave ahead of where the file put it.
+ * wave ahead of its place in the chosen order.
  *
  * Known, Set aside and Draft Notes have no Cards in planning, so they are in no
  * wave. A Note started again with Restart learning is back in its own wave and
@@ -32,8 +32,13 @@ import type { WorkloadCard } from '@neuron/core';
 /** Notes in one wave. */
 export const WAVE_SIZE = 50;
 
+export const waveOrderSchema = z.enum(['source', 'rank']);
+export type WaveOrder = z.infer<typeof waveOrderSchema>;
+
 export const deckWaveSchema = z.object({
   deckId: z.string(),
+  /** Omitted for source order, including plans from older servers. */
+  order: waveOrderSchema.optional(),
   /** The wave now entering Study, from 1. Zero once every Note has started. */
   number: z.number().int().min(0),
   /** Waves in the Deck, finished ones included. */
@@ -70,16 +75,23 @@ interface WaveNote {
   started: boolean;
 }
 
+export interface WaveNoteMetadata {
+  readonly rank: number | null;
+  readonly unsure: boolean;
+}
+
 /**
  * Ranks every Card by its Note's wave and summarises each Deck's current wave.
  *
  * @param cards the Cards planning sees, Notes in Study only
- * @param unsure Notes marked Unsure in triage
+ * @param metadata saved ranks and Unsure marks by Note id
+ * @param rankedDecks Decks that use frequency rank for waves
  * @returns the same Cards with an admission rank, and one summary per Deck
  */
 export function learningWaves<T extends WorkloadCard>(
   cards: readonly T[],
-  unsure: ReadonlySet<string>,
+  metadata: ReadonlyMap<string, WaveNoteMetadata>,
+  rankedDecks: ReadonlySet<string> = new Set(),
 ): {
   cards: T[];
   decks: Omit<DeckWave, 'today' | 'directionsToday'>[];
@@ -96,7 +108,7 @@ export function learningWaves<T extends WorkloadCard>(
     if (card.scheduling.state !== 'new') note.started = true;
   }
 
-  const waveOf = new Map<string, number>();
+  const admission = new Map<string, number>();
   const decks: Omit<DeckWave, 'today' | 'directionsToday'>[] = [];
   const started = new Set<string>();
   for (const notes of byDeck.values())
@@ -106,9 +118,21 @@ export function learningWaves<T extends WorkloadCard>(
     if (card.scheduling.state === 'new' && started.has(card.noteId))
       directionsWaiting.set(card.deckId ?? '', (directionsWaiting.get(card.deckId ?? '') ?? 0) + 1);
   for (const [deckId, notes] of [...byDeck].sort(([a], [b]) => a.localeCompare(b))) {
-    // Version 7 ids sort as creation time, which is the order of the imported file.
-    const ordered = [...notes.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-    ordered.forEach((note, index) => waveOf.set(note.id, Math.floor(index / WAVE_SIZE)));
+    const ranked = rankedDecks.has(deckId);
+    const rankOf = (id: string) => metadata.get(id)?.rank ?? Infinity;
+    // Version 7 ids preserve source order, including ties and unranked Notes.
+    const ordered = [...notes.values()].sort(
+      (a, b) => (ranked ? rankOf(a.id) - rankOf(b.id) : 0) || a.id.localeCompare(b.id),
+    );
+    ordered.forEach((note, index) => {
+      const rank = waveRank(
+        Math.floor(index / WAVE_SIZE),
+        metadata.get(note.id)?.unsure === true,
+        note.started,
+      );
+      // The fraction preserves the chosen order within a priority group.
+      admission.set(note.id, ranked ? rank + (index % WAVE_SIZE) / WAVE_SIZE : rank);
+    });
     const firstWaiting = ordered.findIndex((note) => !note.started);
     const current = firstWaiting < 0 ? -1 : Math.floor(firstWaiting / WAVE_SIZE);
     const members =
@@ -116,12 +140,13 @@ export function learningWaves<T extends WorkloadCard>(
     const waiting = members.filter((note) => !note.started);
     decks.push({
       deckId,
+      ...(ranked ? { order: 'rank' as const } : {}),
       number: current + 1,
       count: Math.ceil(ordered.length / WAVE_SIZE),
       size: members.length,
       started: members.length - waiting.length,
       waiting: waiting.length,
-      unsure: waiting.filter((note) => unsure.has(note.id)).length,
+      unsure: waiting.filter((note) => metadata.get(note.id)?.unsure).length,
       later:
         current < 0
           ? 0
@@ -133,11 +158,7 @@ export function learningWaves<T extends WorkloadCard>(
   return {
     cards: cards.map((card) => ({
       ...card,
-      admissionRank: waveRank(
-        waveOf.get(card.noteId) ?? 0,
-        unsure.has(card.noteId),
-        started.has(card.noteId),
-      ),
+      admissionRank: admission.get(card.noteId)!,
     })),
     decks,
     started,

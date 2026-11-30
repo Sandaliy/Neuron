@@ -367,7 +367,7 @@ export function NoteListScreen({
           }}
         />
       )}
-      {deckId && <LearningWave deckId={deckId} />}
+      {deckId && <LearningWave deckId={deckId} order={deck?.waveOrder} />}
 
       {(deckId === undefined || (!unavailable && (rows.length > 0 || filtered || typed !== ''))) &&
       !selecting ? (

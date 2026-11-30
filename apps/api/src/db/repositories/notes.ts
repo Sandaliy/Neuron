@@ -1,4 +1,15 @@
-import { and, asc, desc, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getTableColumns,
+  inArray,
+  isNotNull,
+  isNull,
+  or,
+  sql,
+} from 'drizzle-orm';
 
 import type { CardState } from '@neuron/core';
 import {
@@ -110,8 +121,11 @@ export interface NoteRepository {
   duplicatesOf: (deckId: string, termKeys: readonly string[]) => Promise<DuplicateRow[]>;
   byId: (id: string, options?: { readonly forUpdate: boolean }) => Promise<NoteRow | undefined>;
   byIds: (ids: readonly string[]) => Promise<NoteRow[]>;
-  /** Live Notes in Study in these Decks that triage marked Unsure. They start first in their wave. */
-  unsureIn: (deckIds: readonly string[]) => Promise<string[]>;
+  /** Unsure marks in scope and saved frequency ranks in Decks that use them. */
+  waveMetadata: (
+    deckIds: readonly string[],
+    rankedDeckIds: readonly string[],
+  ) => Promise<Pick<NoteRow, 'id' | 'rank' | 'triage'>[]>;
   /**
    * The browse screen: filtered, and one page at a time.
    *
@@ -533,24 +547,26 @@ export function noteRepository(userId: string, run: Runner): NoteRepository {
       });
     },
 
-    async unsureIn(deckIds) {
+    async waveMetadata(deckIds, rankedDeckIds) {
       if (!deckIds.length) return [];
-      const rows = await run((tx) =>
+      return run((tx) =>
         tx
-          .select({ id: notes.id })
+          .select({ id: notes.id, rank: notes.rank, triage: notes.triage })
           .from(notes)
           .where(
             and(
               eq(notes.userId, userId),
               inArray(notes.deckId, [...deckIds]),
               eq(notes.status, 'active'),
-              eq(notes.triage, 'unsure'),
+              or(
+                eq(notes.triage, 'unsure'),
+                and(inArray(notes.deckId, rankedDeckIds), isNotNull(notes.rank)),
+              ),
               isNull(notes.deletedAt),
               isNull(notes.purgedAt),
             ),
           ),
       );
-      return rows.map((row) => row.id);
     },
 
     async byIds(ids) {

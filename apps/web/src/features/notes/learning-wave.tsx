@@ -1,4 +1,4 @@
-import type { DailyStudySession, DeckWave } from '@neuron/shared';
+import type { DailyStudySession, DeckWave, WaveOrder } from '@neuron/shared';
 
 import { useTranslate } from '../../i18n/locale';
 import { useAccount } from '../../lib/account';
@@ -15,11 +15,17 @@ import { Progress } from '../../ui/progress';
  * started, has no card either. Loading and failure belong to Today; this card
  * only explains the plan Today already has.
  */
-export function LearningWave({ deckId }: { readonly deckId: string }) {
+export function LearningWave({
+  deckId,
+  order = 'source',
+}: {
+  readonly deckId: string;
+  readonly order?: WaveOrder | undefined;
+}) {
   const account = useAccount();
   const plan = useLastWavePlan(account.data?.id);
   const wave = plan?.waves.find((row) => row.deckId === deckId);
-  if (!plan || !wave || !showsWave(wave)) return null;
+  if (!plan || !wave || (wave.order ?? 'source') !== order || !showsWave(wave)) return null;
   return <LearningWaveCard wave={wave} decision={plan.newCards} />;
 }
 

@@ -58,6 +58,10 @@ in `apps/api/src/routes/problem-cards.test.ts`. It also runs in mobile WebKit.
 | Frame-rate budgets                           | `performance.spec.ts`, `00-note-list-performance.spec.ts` (project `phone-performance`)                                                                                                                         |
 | Visual baselines                             | `screens.spec.ts`, `gallery.spec.ts`, `polish-visual.spec.ts` (projects `phone` and `desktop`, Windows)                                                                                                         |
 
+`learning-waves.spec.ts` checks the Deck order control and refreshes the wave summary after saving.
+`apps/api/src/routes/offline-study-parity.test.ts` checks the same import in source and frequency order
+through PostgreSQL, revision sync and the downloaded planner.
+
 `interaction-lifecycle.spec.ts` fixes its own viewport at 375px. Its three glass-mode frame/input
 budgets run in `phone-interaction`; desktop excludes that duplicate. Ordinary desktop motion cases
 and the separate opt-in mobile WebKit coverage remain selected.

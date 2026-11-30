@@ -130,6 +130,11 @@ export function deckRoutes(): Hono<RequestBindings> {
       if (body.settings !== undefined) {
         row = await inner.decks.updateSettings(id, body.settings ?? null);
       }
+      if (body.waveOrder !== undefined) {
+        if (!row) throw new ApiError('not_found');
+        if (row.kind !== 'deck') throw new ApiError('invalid_request');
+        row = await inner.decks.updateWaveOrder(id, body.waveOrder);
+      }
 
       return row;
     });

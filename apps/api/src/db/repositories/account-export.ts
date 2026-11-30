@@ -61,6 +61,7 @@ export const EXPORT_TABLES = [
       'position',
       'path',
       'settings',
+      'waveOrder',
       'deletionId',
       'purgedAt',
     ],
@@ -205,7 +206,8 @@ export function exportVersion(entity: string, value: unknown): unknown {
   if (result['purgedAt']) {
     if (entity === 'notes')
       Object.assign(result, { fields: {}, tags: [], source: null, rank: null, triage: null });
-    if (entity === 'decks') Object.assign(result, { name: '', settings: null });
+    if (entity === 'decks')
+      Object.assign(result, { name: '', settings: null, waveOrder: 'source' });
   }
   return result;
 }

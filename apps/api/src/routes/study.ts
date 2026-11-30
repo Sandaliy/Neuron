@@ -84,9 +84,13 @@ export function dailyStudyRoutes(): Hono<RequestBindings> {
       const opened = await repositories.cards.sweepProgression(scopeDeckIds, now);
       const planningRevision =
         opened.length > 0 ? (await repositories.account.read()).currentRev : account.currentRev;
-      const [rows, unsure] = await Promise.all([
+      const inScope = new Set(scopeDeckIds);
+      const rankedDeckIds = liveDecks
+        .filter((deck) => inScope.has(deck.id) && deck.waveOrder === 'rank')
+        .map((deck) => deck.id);
+      const [rows, waveNotes] = await Promise.all([
         repositories.cards.forSession({ deckIds: scopeDeckIds }),
-        repositories.notes.unsureIn(scopeDeckIds),
+        repositories.notes.waveMetadata(scopeDeckIds, rankedDeckIds),
       ]);
       const cards: WorkloadCard[] = rows.map((row) => ({
         id: row.id,
@@ -102,7 +106,9 @@ export function dailyStudyRoutes(): Hono<RequestBindings> {
         scopeDeckIds,
         settings,
         cards,
-        unsureNoteIds: new Set(unsure),
+        waveNotes: new Map(
+          waveNotes.map(({ id, rank, triage }) => [id, { rank, unsure: triage === 'unsure' }]),
+        ),
         allLogs,
         body,
         now,

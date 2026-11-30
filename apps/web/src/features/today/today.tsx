@@ -359,6 +359,7 @@ function Waiting({
       deck.settings?.dailyStudyIncluded,
       languageFor(deck),
       settingsFor(decks, deck.id).ladder,
+      deck.waveOrder ?? 'source',
     ]),
     account.data?.id,
     account.data?.revision,

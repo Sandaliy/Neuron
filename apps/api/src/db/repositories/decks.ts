@@ -1,7 +1,7 @@
 import { and, asc, count, eq, getTableColumns, isNull, sql } from 'drizzle-orm';
 
 import { deckSettingsSchema, possibleCards, uuidV7 } from '@neuron/shared';
-import type { DeckSettings, NoteFields, NoteTypeName } from '@neuron/shared';
+import type { DeckSettings, NoteFields, NoteTypeName, WaveOrder } from '@neuron/shared';
 
 import { cards, decks, notes, noteTypes } from '../schema/index.js';
 
@@ -43,6 +43,7 @@ export interface DeckRepository {
   chain: (id: string) => Promise<DeckRow[]>;
   rename: (id: string, name: string) => Promise<DeckRow | undefined>;
   updateSettings: (id: string, settings: DeckSettings | null) => Promise<DeckRow | undefined>;
+  updateWaveOrder: (id: string, waveOrder: WaveOrder) => Promise<DeckRow>;
   move: (
     id: string,
     parentId: string | null,
@@ -336,6 +337,20 @@ export function deckRepository(
               .onConflictDoNothing();
           }
         }
+        return row;
+      });
+    },
+
+    async updateWaveOrder(id, waveOrder) {
+      return run(async (tx) => {
+        const rev = batchRevision ?? (await nextRev(tx, userId));
+        await requireLiveDeck(tx, userId, id, 'deck');
+        const [row] = await tx
+          .update(decks)
+          .set({ waveOrder, updatedAt: new Date(), rev })
+          .where(and(eq(decks.userId, userId), eq(decks.id, id), isNull(decks.deletedAt)))
+          .returning();
+        if (!row) throw new DeckNotFound(id);
         return row;
       });
     },

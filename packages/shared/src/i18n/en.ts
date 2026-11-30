@@ -1324,6 +1324,11 @@ export const en = {
     'Something went wrong at our end. Try again in a moment, and quote this if it keeps happening: {correlationId}',
 
   'waves.title': 'Wave {number} of {count}',
+  'waves.orderTitle': 'Learning wave order',
+  'waves.orderHint':
+    'Frequency rank groups Notes into waves, lowest ranks first. Unranked Notes follow in source order.',
+  'waves.orderSource': 'Source order',
+  'waves.orderRank': 'Frequency rank',
   'waves.started': '{started} / {size} started',
   'waves.progress': 'Notes started in this wave',
   'waves.waiting': 'Waiting in this wave: {count}.',

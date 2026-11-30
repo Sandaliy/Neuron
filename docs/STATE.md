@@ -4,7 +4,7 @@ Where the project stands now, short enough to read at the start of every session
 and in the domain documents; this file says what is true today and what is next. Rewrite a section when
 it stops being true instead of appending to it.
 
-Last updated: 2026-11-30 (feedback polish, based on `427eb65`).
+Last updated: 2026-11-30 (ranked waves release candidate, based on `c798728`).
 
 ## Release
 
@@ -97,7 +97,7 @@ these indexes were applied, so release verification also checks their journal ha
 The category/duplicate journey commits its search and waits for Note rows before opening the editor.
 Installed-iPhone acceptance remains open. See `recent-notes.md` for semantics and acceptance steps.
 
-Not built: offline Import application, rank-ordered waves, splitting problem Notes, Phase 10
+Not built: offline Import application, splitting problem Notes, Phase 10
 personal plans, mail delivery, a `sync_conflicts` recovery screen.
 
 Owner acceptance on the installed iPhone is the gate for interaction work. The last full acceptance was
@@ -141,6 +141,8 @@ Settings has simpler Offline & sync and Export copy (#104). Import (#105) groups
 summarizes the duplicate check, explains paused progress, and gives Undo its own place. The Import
 header groups draft controls, shows the destination directly and puts prompt copying in the actions
 menu. Check Import, registration keyboard behavior and two-factor setup on the installed iPhone.
+Collection and account refinements are on `main` (#106), and creation waits for the requested Folder
+so New deck can prefill its languages from the right parent (#107).
 Deck languages (#103) meets the prerequisite for additional
 translations in `ROADMAP.md`.
 
@@ -165,8 +167,10 @@ dropping checks; see "The five-minute CI budget" in `apps/web/tests/README.md`.
    reconnection and account switching. Browser results do not replace installed-device acceptance.
    Include Possible duplicates alongside categories: cross-Deck terms, editor return, local edits,
    pending Notes, reconnection and account switching. See `possible-duplicates.md`.
-2. Rank order for waves. Waves follow file order today; a frequency list imported out of order would
-   need waves by its rank column, which is a per-Deck choice for the owner.
+2. Frequency rank for waves is implemented on `work/rank-ordered-waves`, with migration 0021.
+   Deck options > Learning wave order defaults to Source order. Frequency rank uses saved Note ranks
+   online and after a complete download syncs the Deck. The branch awaits protected release and
+   installed-iPhone acceptance.
 3. Accept progressive directions and Slipping Cards on the installed iPhone. Slipping-card thresholds
    need owner testing. Splitting needs an integrity-safe identity and history contract. Also accept
    Account export (download through Files/Share) and a large Import with Undo on the device.
@@ -182,6 +186,10 @@ dropping checks; see "The five-minute CI budget" in `apps/web/tests/README.md`.
   first; the number of new words matches what Today promised.
 - Answer a session, return to the Deck: started rises, waiting falls. When reviews fill the minutes,
   the card says none comes in today and why.
+- Once ranked waves are deployed, import a shuffled frequency list with at least 51 Notes. Set
+  Learning wave order to Frequency rank. Start Study and check that the lowest ranks start first
+  within their triage priority. Download, go offline and check the order again. Reconnect and switch
+  back to Source order.
 - Offline: mark a word Known in triage, then open Today. It is not offered. Reconnect: the decision is
   sent and the plan agrees.
 - Progressive directions: open a word answered a few times; Directions says when Recall opens and how
