@@ -224,7 +224,7 @@ export function DenseRow({
         truncates instead of widening whatever list holds the row.
       */}
       <span className="flex w-0 min-w-0 flex-1 flex-col text-left">
-        <span className="truncate text-15 text-primary">{word}</span>
+        <span className="truncate text-15 font-semibold text-primary">{word}</span>
         <span className="truncate text-14 text-secondary">{meaning}</span>
         {third && (
           <span className="flex min-w-0 text-12 text-tertiary">

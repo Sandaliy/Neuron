@@ -10,9 +10,10 @@ import { useAccount } from '../../lib/account';
 import { describe, request } from '../../lib/api';
 import { useCapabilities } from '../../lib/capabilities';
 import { Button } from '../../ui/button';
-import { Card, RowGroup } from '../../ui/card';
+import { Card } from '../../ui/card';
+import { Disclosure } from '../../ui/disclosure';
 import { BackLink, PageHeader } from '../../ui/page-header';
-import { Row } from '../../ui/row';
+import { Segmented } from '../../ui/segmented';
 import { Select } from '../../ui/select';
 import { EmptyState, ErrorState, SkeletonRows } from '../../ui/states';
 
@@ -27,6 +28,13 @@ export function ProgressScreen() {
   const account = useAccount();
   const { server } = useCapabilities();
   const [group, setGroup] = useState<ProgressGroup>('language');
+  const [period, setPeriod] = useState<'month' | 'today'>('month');
+  const { locale } = useLocale();
+  const dates = new Intl.DateTimeFormat(locale, {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
   const [offset, setOffset] = useState(0);
   const progress = useQuery({
     queryKey: ['study-progress', account.data?.id, account.data?.revision, group, offset],
@@ -47,7 +55,12 @@ export function ProgressScreen() {
         title={t('progress.title')}
         back={<BackLink label={t('today.title')} onClick={() => void navigate({ to: '/' })} />}
         actions={
-          <Button variant="text" onClick={() => void navigate({ to: '/settings/learning-plan' })}>
+          <Button
+            variant="text"
+            onClick={() =>
+              void navigate({ to: '/settings/learning-plan', search: { from: 'progress' } })
+            }
+          >
             {t('progress.planLink')}
           </Button>
         }
@@ -64,12 +77,33 @@ export function ProgressScreen() {
         <SkeletonRows rows={5} />
       ) : (
         <>
-          <Activity
-            title={t('progress.last30')}
-            detail={t('progress.studyDates', { since: data.since, through: data.through })}
-            stats={data.activity}
-          />
-          <Activity title={t('today.title')} stats={data.today} />
+          <section aria-labelledby="progress-activity" className="flex flex-col gap-12">
+            <div className="flex flex-wrap items-center justify-between gap-8">
+              <h2 id="progress-activity" className="text-20 font-medium text-primary">
+                {t('progress.activity')}
+              </h2>
+              <div className="min-w-[9rem]">
+                <Segmented
+                  label={t('progress.activity')}
+                  value={period}
+                  onChange={setPeriod}
+                  options={[
+                    { value: 'month', label: t('progress.last30') },
+                    { value: 'today', label: t('today.title') },
+                  ]}
+                />
+              </div>
+            </div>
+            <Activity
+              stats={period === 'month' ? data.activity : data.today}
+              dates={
+                period === 'month'
+                  ? dates.formatRange(new Date(data.since), new Date(data.through))
+                  : dates.format(new Date(data.through))
+              }
+              days={period === 'month' ? data.days : undefined}
+            />
+          </section>
           <Workload data={data} />
           <section className="flex min-w-0 flex-col gap-12" aria-labelledby="progress-breakdown">
             <div className="flex flex-wrap items-center justify-between gap-8">
@@ -91,37 +125,38 @@ export function ProgressScreen() {
                 ))}
               </Select>
             </div>
-            <p className="text-13 text-secondary">{t('progress.currentGroups')}</p>
+
             {progress.isPlaceholderData ? (
               <SkeletonRows />
             ) : data.breakdown.length ? (
-              <RowGroup>
+              <ul className="divide-y divide-subtle border-y border-subtle">
                 {data.breakdown.map((row) => (
-                  <Row
-                    key={row.key}
-                    standalone={false}
-                    title={<span className="break-words">{groupLabel(group, row, t)}</span>}
-                    subtitle={
-                      <span className="flex flex-col gap-4">
-                        <span>
-                          {t('progress.groupActivity', {
-                            answers: row.activity.answers,
-                            introduced: row.activity.introduced,
-                            minutes: minutes(row.activity.minutes),
-                          })}
-                        </span>
-                        <span>
-                          {t('progress.started', {
-                            started: row.startedCards,
-                            total: row.activeCards,
-                          })}{' '}
-                          · {retention(row.activity, t)}
-                        </span>
+                  <li key={row.key} className="flex flex-col gap-8 py-12">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-12 gap-y-4">
+                      <span className="min-w-0 break-words text-15 font-medium text-primary">
+                        {groupLabel(group, row, t)}
                       </span>
-                    }
-                  />
+                      <span className="text-14 text-secondary">
+                        {t('progress.started', {
+                          started: row.startedCards,
+                          total: row.activeCards,
+                        })}
+                      </span>
+                    </div>
+                    {row.activeCards > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="h-4 w-full overflow-hidden rounded-full bg-sunken"
+                      >
+                        <span
+                          className="block h-full bg-fill-accent"
+                          style={{ width: `${(100 * row.startedCards) / row.activeCards}%` }}
+                        />
+                      </span>
+                    )}
+                  </li>
                 ))}
-              </RowGroup>
+              </ul>
             ) : (
               <EmptyState
                 title={t('progress.noGroupsTitle')}
@@ -149,56 +184,108 @@ export function ProgressScreen() {
   );
 }
 
-function minutes(value: number) {
-  return Math.round(value * 10) / 10;
-}
-
-function retention(stats: StudyActivity, t: Translate) {
-  if (stats.recallAttempts < minimumAttempts)
-    return t('progress.retentionSample', { count: stats.recallAttempts });
-  return t('progress.retentionRate', {
-    percent: Math.round((100 * stats.recalled) / stats.recallAttempts),
-    recalled: stats.recalled,
-    total: stats.recallAttempts,
-  });
+function useMinutes() {
+  const { locale } = useLocale();
+  const format = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  return (value: number) => format.format(value);
 }
 
 function Activity({
-  title,
-  detail,
+  dates,
   stats,
+  days,
 }: {
-  title: string;
-  detail?: string;
+  dates: string;
   stats: StudyActivity;
+  days: Progress['days'];
 }) {
   const t = useTranslate();
+  const minutes = useMinutes();
   return (
-    <Card className="flex flex-col gap-12">
-      <div>
-        <h2 className="text-20 text-primary">{title}</h2>
-        {detail ? <p className="text-13 text-secondary">{detail}</p> : null}
-      </div>
-      <dl className="grid grid-cols-3 gap-8">
-        <Metric label={t('progress.studyTime')} value={minutes(stats.minutes)} />
-        <Metric label={t('progress.reviews')} value={stats.answers - stats.introduced} />
-        <Metric label={t('progress.introduced')} value={stats.introduced} />
-      </dl>
-      <p className="text-14 text-secondary">{retention(stats, t)}</p>
-      {stats.answers > stats.timed ? (
-        <p className="text-13 text-secondary">{t('progress.missingTime')}</p>
-      ) : null}
+    <Card className="flex flex-col gap-16">
+      {stats.answers === 0 ? (
+        <div className="flex flex-wrap items-baseline justify-between gap-8">
+          <p className="text-15 text-primary">{t('progress.noActivity')}</p>
+          <p className="text-15 text-secondary">{dates}</p>
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-12 gap-y-4">
+            <p className="text-15 text-secondary">{dates}</p>
+            {days && (
+              <p className="text-15 font-medium text-accent">
+                {t('progress.daysActive', { count: days.filter((day) => day.answers > 0).length })}
+              </p>
+            )}
+          </div>
+          {days && <ActivityCalendar days={days} />}
+          <dl className="grid grid-cols-2 gap-16 border-t border-subtle pt-12">
+            <Metric label={t('progress.studyTime')} value={minutes(stats.minutes)} />
+            <Metric label={t('progress.introduced')} value={minutes(stats.introduced)} />
+          </dl>
+          <Disclosure quiet title={t('progress.reviewDetails')} className="border-t border-subtle">
+            <div className="flex flex-col gap-8 pb-8 text-15 text-secondary">
+              <p>{t('progress.reviewCount', { count: stats.answers - stats.introduced })}</p>
+              <p>
+                {stats.recallAttempts >= minimumAttempts
+                  ? t('progress.retentionRate', {
+                      percent: Math.round((100 * stats.recalled) / stats.recallAttempts),
+                      recalled: stats.recalled,
+                      total: stats.recallAttempts,
+                    })
+                  : t('progress.retentionSample', { count: stats.recallAttempts })}
+              </p>
+              {stats.answers > stats.timed && <p>{t('progress.missingTime')}</p>}
+            </div>
+          </Disclosure>
+        </>
+      )}
     </Card>
   );
 }
 
-function Metric({ label, value }: { label: string; value: number }) {
+function ActivityCalendar({ days }: { days: NonNullable<Progress['days']> }) {
+  const t = useTranslate();
+  const { locale } = useLocale();
+  const shortDay = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
+  const date = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const offset = (new Date(days[0]!.date).getUTCDay() + 6) % 7;
+  return (
+    <div className="grid grid-cols-7 gap-4 text-center text-14" aria-label={t('progress.last30')}>
+      {Array.from({ length: 7 }, (_, index) => (
+        <span aria-hidden="true" className="text-secondary" key={index}>
+          {shortDay.format(Date.UTC(2024, 0, 1 + index))}
+        </span>
+      ))}
+      {days.map((day, index) => {
+        const label = t('progress.calendarDay', {
+          date: date.format(new Date(day.date)),
+          count: day.answers,
+        });
+        const tone = day.answers
+          ? 'bg-fill-accent-quiet font-semibold text-accent'
+          : 'bg-sunken text-secondary';
+        return (
+          <span
+            key={day.date}
+            title={label}
+            style={index === 0 ? { gridColumnStart: offset + 1 } : undefined}
+            className={`rounded-8 py-4 tabular-nums ${tone}`}
+          >
+            <span aria-hidden="true">{Number(day.date.slice(-2))}</span>
+            <span className="sr-only">{label}</span>
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <dt className="min-h-36 text-13 text-secondary">{label}</dt>
-      <dd data-numeric="" className="text-24 text-primary">
-        {value}
-      </dd>
+      <dt className="order-2 text-15 text-secondary">{label}</dt>
+      <dd className="text-32 font-medium text-primary tabular-nums">{value}</dd>
     </div>
   );
 }
@@ -226,90 +313,130 @@ export function Workload({
 }) {
   const t = useTranslate();
   const { locale } = useLocale();
+  const minutes = useMinutes();
   const dates = new Intl.DateTimeFormat(locale, {
     month: 'short',
     day: 'numeric',
     timeZone: 'UTC',
   });
-  const dateOf = (date: string) => dates.format(new Date(date));
-  const max = Math.max(1, ...data.forecast.flatMap((day) => [day.minutes, day.plannedMinutes]));
-  const backlog = data.backlog;
-  const recall = data.recallEstimate;
+  const weekdays = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
+  const days = data.forecast.slice(0, 7);
+  const hasReviews = days.some((day) => day.minutes > 0);
+  const max = Math.max(1, ...days.flatMap((day) => [day.minutes, day.plannedMinutes]));
+  const [offset, setOffset] = useState(0);
+  const currentDay = Math.min(offset, days.length - 1);
+  const selected = days[currentDay];
+  const { backlog, recallEstimate: recall } = data;
   return (
-    <Card className="flex flex-col gap-16">
-      <div className="flex flex-col gap-4">
-        <h2 className="text-20 text-primary">{t('progress.forecast')}</h2>
-        <p className="text-13 text-secondary">{t('progress.forecastHelp')}</p>
-      </div>
-      <table className="w-full table-fixed text-left text-13 text-secondary">
-        <thead>
-          <tr>
-            <th scope="col" className="w-1/3 pb-8 font-medium">
-              {t('progress.day')}
-            </th>
-            <th scope="col" className="pb-8 font-medium">
-              {t('progress.dueMinutes')}
-            </th>
-            <th scope="col" className="pb-8 pl-8 font-medium">
-              {t('progress.planMinutes')}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.forecast.slice(0, 7).map((day) => (
-            <tr key={day.date} className="border-t border-subtle">
-              <th scope="row" className="py-8 pr-8 font-medium">
-                <time dateTime={day.date}>{dateOf(day.date)}</time>
-              </th>
-              <td className="py-8">
-                <span data-numeric="" className="text-primary">
-                  {minutes(day.minutes)}
+    <section className="flex flex-col gap-12" aria-label={t('progress.forecast')}>
+      <h2 className="text-20 font-medium text-primary">{t('progress.forecast')}</h2>
+      <Card className="flex flex-col gap-16">
+        {selected && hasReviews ? (
+          <>
+            <div aria-live="polite" className="flex flex-col gap-8">
+              <strong className="text-17 font-medium text-primary">
+                {currentDay === 0 ? t('today.title') : dates.format(new Date(selected.date))}
+              </strong>
+              <div className="flex flex-wrap items-baseline gap-x-16 gap-y-4">
+                <span className="inline-flex items-center gap-8 text-14 font-semibold text-primary">
+                  <span aria-hidden="true" className="size-12 shrink-0 rounded-full bg-accent" />
+                  {t('progress.forecastMinutes', { minutes: minutes(selected.minutes) })}
                 </span>
-                <div
-                  aria-hidden="true"
-                  className="h-4 rounded-full bg-fill-accent"
-                  style={{ width: `${(100 * day.minutes) / max}%` }}
-                />
-              </td>
-              <td className="py-8 pl-8" data-numeric="">
-                {minutes(day.plannedMinutes)}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {backlog.overdueCards || backlog.clearedToday ? (
-        <section className="flex flex-col gap-4 border-t border-subtle pt-12">
-          <h3 className="text-17 text-primary">{t('progress.backlog')}</h3>
-          <p className="text-14 text-secondary">
-            {t('progress.backlogCounts', {
-              count: backlog.overdueCards,
-              minutes: minutes(backlog.minutes),
-              cleared: backlog.clearedToday,
-            })}
-          </p>
-          {backlog.overdueCards > 0 ? (
-            <p className="text-13 text-secondary">
-              {backlog.clearBy
-                ? t('progress.clearBy', { date: dateOf(backlog.clearBy) })
-                : t('progress.noClearDate')}
-              {backlog.active ? ` ${t('progress.backlogPause')}` : ''}
-            </p>
-          ) : null}
-        </section>
-      ) : null}
-      {recall ? (
-        <section className="flex flex-col gap-4 border-t border-subtle pt-12">
-          <h3 className="text-17 text-primary">{t('progress.recallEstimate')}</h3>
-          <p className="text-14 text-secondary">
-            {t('progress.recallEstimateValue', {
-              date: dateOf(recall.date),
-              percent: Math.round(recall.probability * 100),
-              count: recall.cards,
-            })}
-          </p>
-        </section>
-      ) : null}
-    </Card>
+                <span className="inline-flex items-center gap-8 text-14 text-secondary">
+                  <span
+                    aria-hidden="true"
+                    className="size-12 shrink-0 rounded-full border border-current"
+                  />
+                  {t(currentDay === 0 ? 'progress.minutesLeft' : 'progress.plannedMinutes', {
+                    minutes: minutes(selected.plannedMinutes),
+                  })}
+                </span>
+              </div>
+            </div>
+            <div
+              role="group"
+              aria-label={t('progress.forecastHelp')}
+              className="grid grid-cols-7 gap-4"
+            >
+              {days.map((day, index) => {
+                const date = new Date(day.date);
+                const label = t(index === 0 ? 'progress.forecastToday' : 'progress.forecastDay', {
+                  date: dates.format(date),
+                  review: minutes(day.minutes),
+                  plan: minutes(day.plannedMinutes),
+                });
+                return (
+                  <button
+                    type="button"
+                    key={day.date}
+                    aria-label={label}
+                    aria-pressed={index === currentDay}
+                    onClick={() => setOffset(index)}
+                    className="flex min-w-0 flex-col items-center gap-8 rounded-8 py-8 text-14 text-secondary hover:bg-raised aria-pressed:bg-fill-accent-quiet aria-pressed:font-semibold aria-pressed:text-accent"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="flex h-72 w-full max-w-56 items-end justify-center gap-4 border-b border-subtle px-4"
+                    >
+                      <span
+                        className="w-full max-w-20 rounded-t-8 bg-accent"
+                        style={{ height: `${(100 * day.minutes) / max}%` }}
+                      />
+                      <span
+                        className={`w-full max-w-20 rounded-t-8 border border-b-0 border-secondary ${day.plannedMinutes === 0 ? 'invisible' : ''}`}
+                        style={{ height: `${(100 * day.plannedMinutes) / max}%` }}
+                      />
+                    </span>
+                    <span aria-hidden="true">
+                      {index === 0 ? t('today.title') : weekdays.format(date)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          <p className="text-15 text-secondary">{t('progress.noForecast')}</p>
+        )}
+        {(backlog.overdueCards > 0 || backlog.clearedToday > 0 || recall) && (
+          <Disclosure
+            quiet
+            title={t('progress.forecastDetails')}
+            className="border-t border-subtle"
+          >
+            <div className="flex flex-col gap-12 pb-8 text-15 text-secondary">
+              {backlog.overdueCards > 0 || backlog.clearedToday > 0 ? (
+                <div className="flex flex-col gap-4">
+                  <p className="font-medium text-primary">
+                    {t('progress.backlogCounts', {
+                      count: backlog.overdueCards,
+                      minutes: minutes(backlog.minutes),
+                      cleared: backlog.clearedToday,
+                    })}
+                  </p>
+                  {backlog.overdueCards > 0 && (
+                    <p>
+                      {backlog.clearBy
+                        ? t('progress.clearBy', { date: dates.format(new Date(backlog.clearBy)) })
+                        : t('progress.noClearDate')}
+                    </p>
+                  )}
+                  {backlog.active && <p>{t('progress.backlogPause')}</p>}
+                </div>
+              ) : null}
+              {recall && (
+                <p>
+                  {t('progress.recallEstimateValue', {
+                    date: dates.format(new Date(recall.date)),
+                    percent: Math.round(recall.probability * 100),
+                    count: recall.cards,
+                  })}
+                </p>
+              )}
+            </div>
+          </Disclosure>
+        )}
+      </Card>
+    </section>
   );
 }

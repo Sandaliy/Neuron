@@ -764,9 +764,9 @@ secondary action. Study uses an accessible Undo icon. Thin progress sits directl
 Active Practice uses the same Undo icon; recipe/settings belong to the entry/resume surface. Undo
 traverses this active visit, including completion, and restores the current card and classified counts.
 Practice completion uses a restrained percentage ring and known/remaining counts, with explicit
-continue, finish and restart actions. A Deck's Practice entry shows classified progress/run size, one
-quiet recipe, a progress line and a full-width primary Resume (or Start) action. Compact sliders-style
-Practice setup belongs to the entry or the Current practice card header. Active Practice uses aligned
+continue, finish and restart actions. A Deck's Practice entry puts Start or Resume beside its quiet
+setup action. A saved run adds the classified count and a progress line. Practice setup also belongs
+in the Current practice card header. Active Practice uses aligned
 numeric counters with accessible Still learning/Known labels; normal persistence has no visible Saved
 label. Only saving errors require attention. Completed runs remain completed until explicit restart.
 
@@ -892,9 +892,9 @@ target word, adjacent 44px audio control, a subtle divider, and selected support
 fits and scrolls naturally when it does not; spelling feedback remains in the anchored response area.
 The ordinary recognition/Typing prompt-and-answer composition remains unchanged.
 
-Practice entry shows classified progress, a full-width blue Start/Resume action and quiet setup control.
-Its progress slot remains occupied while the server summary arrives, including an empty run, so the
-search and Note list stay at the same position. Online provisional data retains this card and the
+Practice entry reserves a line for the saved summary and keeps its progress bar in the bottom padding.
+The search and Note list stay at the same position when the server summary arrives, including for
+an empty run. Online provisional data retains this card and the
 collection toolbar; server-dependent controls are disabled until authority is established.
 Active counters show numbers alone with accessible classification labels. Field recipes are
 available through setup and a compact Card fields disclosure, rather than repeated in active rounds.

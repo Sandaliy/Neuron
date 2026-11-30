@@ -54,6 +54,10 @@ export const progressSchema = workloadForecastSchema.extend({
   revision: count,
   since: z.iso.date(),
   through: z.iso.date(),
+  days: z
+    .array(z.object({ date: z.iso.date(), answers: count }))
+    .length(30)
+    .optional(),
   today: activitySchema,
   activity: activitySchema,
   breakdown: z.array(

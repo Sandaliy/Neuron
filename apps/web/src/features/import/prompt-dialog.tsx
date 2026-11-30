@@ -39,6 +39,7 @@ export function PromptDialog({
 }) {
   const t = useTranslate();
   const [variant, setVariant] = useState<PromptVariant>('vocabulary');
+  const [manual, setManual] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const prompt = PROMPTS.find((entry) => entry.variant === variant);
@@ -54,10 +55,10 @@ export function PromptDialog({
   async function copy() {
     try {
       await navigator.clipboard.writeText(filled);
+      setManual(false);
       setCopied(true);
     } catch {
-      // Refused, which happens over plain http and in some private windows.
-      // The text is on screen and can be selected, so nothing is lost.
+      setManual(true);
       setCopied(false);
     }
   }
@@ -101,6 +102,18 @@ export function PromptDialog({
               </pre>
             </Panel>
           </div>
+          {manual && (
+            <label className="flex flex-col gap-8 text-14 text-secondary">
+              {t('prompt.manual')}
+              <textarea
+                readOnly
+                value={filled}
+                rows={5}
+                onFocus={(event) => event.currentTarget.select()}
+                className="rounded-12 border border-default bg-input p-12 text-14 text-primary"
+              />
+            </label>
+          )}
         </DialogBody>
 
         <DialogFooter>

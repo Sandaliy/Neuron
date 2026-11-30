@@ -1734,11 +1734,21 @@ test('offline PWA shell reload and reopening retain collection; API responses ar
           return version;
         }),
       ).toBe(2);
-    updatedWorker = true;
-    await page.evaluate(async () => {
-      const registration = await navigator.serviceWorker.ready;
-      await registration.update();
-    });
+    if (priorBuild) {
+      updatedWorker = true;
+      await page.evaluate(async () => {
+        const registration = await navigator.serviceWorker.ready;
+        await registration.update();
+      });
+    } else {
+      await page.getByRole('link', { name: 'Settings', exact: true }).click();
+      const updates = page.getByRole('region', { name: 'App updates' });
+      const check = updates.getByRole('button', { name: 'Check for app updates' });
+      await check.click();
+      await expect(updates.getByRole('status')).toHaveText('App is up to date.');
+      updatedWorker = true;
+      await check.click();
+    }
     await expect
       .poll(() =>
         page.evaluate(async () => {
@@ -1760,7 +1770,7 @@ test('offline PWA shell reload and reopening retain collection; API responses ar
       return version;
     });
     expect(activeVersion).not.toBe('waiting-test-version');
-    await page.getByRole('link', { name: 'Settings', exact: true }).click();
+    if (priorBuild) await page.getByRole('link', { name: 'Settings', exact: true }).click();
     await expect(page.getByText(/Close all Neuron windows/)).toBeVisible();
     if (priorBuild) {
       await page.close();

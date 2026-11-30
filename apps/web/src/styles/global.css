@@ -623,6 +623,38 @@
     box-shadow: var(--knob-shadow);
   }
 
+  input[data-plan-share]::-webkit-slider-runnable-track {
+    height: var(--u-1);
+  }
+
+  input[data-plan-share]::-moz-range-track {
+    height: var(--u-1);
+  }
+
+  input[data-plan-share]::-webkit-slider-thumb {
+    width: var(--u-4);
+    height: var(--u-4);
+    margin-top: -6px;
+    background: var(--surface-card);
+    border: 2px solid var(--border-accent);
+    box-shadow: none;
+  }
+
+  input[data-plan-share]::-moz-range-thumb {
+    width: var(--u-4);
+    height: var(--u-4);
+    box-sizing: border-box;
+    background: var(--surface-card);
+    border: 2px solid var(--border-accent);
+    box-shadow: none;
+  }
+
+  input[data-plan-share]:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+    border-radius: var(--rad-2);
+  }
+
   /*
    * A switch: the track and the knob are one movement. The track used to
    * change colour in ninety milliseconds while the knob was still a third of

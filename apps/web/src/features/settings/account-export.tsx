@@ -114,17 +114,19 @@ function ExportForAccount({
       <GroupLabel>{t('export.title')}</GroupLabel>
       <Card className="flex flex-col gap-16">
         {/* "Synced to your account" is the scope: nothing waiting on a device is in it. */}
-        <p className="text-15 text-primary">{t('export.scope')}</p>
+        {!ready && <p className="text-15 text-primary">{t('export.scope')}</p>}
         {/*
          * The live region is always mounted so a screen reader hears progress,
          * and it takes no room while it is empty.
          */}
         <div role="status" aria-live="polite" className="text-14 text-secondary empty:-mt-16">
-          {busy
-            ? t('export.progress', { size: (bytes / 1024 / 1024).toFixed(1) })
-            : ready
-              ? t('export.ready')
-              : null}
+          {busy ? (
+            t('export.progress', { size: (bytes / 1024 / 1024).toFixed(1) })
+          ) : ready ? (
+            <>
+              {t('export.ready')} <span className="block break-all text-13">{ready.file.name}</span>
+            </>
+          ) : null}
         </div>
         {error ? (
           <p role="alert" className="text-14 text-error">
@@ -138,7 +140,11 @@ function ExportForAccount({
              * it leads to Save to Files, and Save elsewhere. The other is text.
              */}
             <div className="flex flex-wrap items-center gap-x-20 gap-y-8">
-              {canShare ? <Button onClick={() => void share()}>{t('export.share')}</Button> : null}
+              {canShare ? (
+                <Button variant="primary" onClick={() => void share()}>
+                  {t('export.share')}
+                </Button>
+              ) : null}
               <a
                 href={ready.url}
                 download={ready.file.name}
@@ -146,7 +152,7 @@ function ExportForAccount({
                   if (!valid()) event.preventDefault();
                 }}
                 data-tone={canShare ? 'text' : 'slab'}
-                className={buttonClassName(canShare ? 'text' : 'quiet')}
+                className={buttonClassName(canShare ? 'text' : 'primary')}
               >
                 {t('export.save')}
               </a>

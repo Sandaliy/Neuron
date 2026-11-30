@@ -182,7 +182,7 @@ export function LibraryScreen() {
                   }
                 >
                   <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
-                  <span className="sr-only min-[420px]:not-sr-only">{t('library.newDeck')}</span>
+                  <span>{t('library.newDeck')}</span>
                 </Button>
               </ServerControls>
             </>

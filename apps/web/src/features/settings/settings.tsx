@@ -28,6 +28,7 @@ import { PasswordField } from '../auth/password-field';
 import { RecoveryCodes, heldCodes, releaseCodes } from '../auth/recovery-codes';
 
 import { AccountExport } from './account-export';
+import { AppUpdates } from './app-updates';
 import { OfflineAccess } from './offline-access';
 import { TotpEnrollment, TotpRemoval } from './totp';
 
@@ -54,13 +55,19 @@ export function SettingsScreen() {
 
       {account.data ? (
         <>
+          <Group title={t('settings.study')}>
+            <RowGroup>
+              <Row
+                standalone={false}
+                title={t('plan.title')}
+                subtitle={t('plan.settingsHint')}
+                trailing={<RowChevron />}
+                onClick={() => void navigate({ to: '/settings/learning-plan' })}
+              />
+            </RowGroup>
+          </Group>
           <Appearance />
-          <Row
-            title={t('plan.title')}
-            subtitle={t('plan.settingsHint')}
-            trailing={<RowChevron />}
-            onClick={() => void navigate({ to: '/settings/learning-plan' })}
-          />
+          <AppUpdates />
           <OfflineAccess />
           <AccountExport />
           <Security />

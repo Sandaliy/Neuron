@@ -667,7 +667,6 @@ function ImportEditor({
         }
         actions={
           <Menu label={t('import.more')}>
-            <MenuItem onSelect={() => setPrompt(true)}>{t('import.copyPrompt')}</MenuItem>
             <MenuItem onSelect={saveSource}>{t('import.saveSource')}</MenuItem>
             <MenuItem
               disabled={switching || (stage.kind === 'importing' && !stage.failed)}
@@ -679,7 +678,7 @@ function ImportEditor({
         }
       />
 
-      <div className="flex flex-col rounded-12 border border-subtle bg-input px-12">
+      <div className="flex flex-col border-b border-subtle pb-4">
         <div className="flex min-h-44 items-center justify-between gap-8">
           <p role="status" className="min-w-0 py-8 text-13 text-secondary">
             {t(
@@ -691,7 +690,9 @@ function ImportEditor({
                   ? draft.draft.delivery
                     ? 'import.checkpointSaved'
                     : 'import.draftSaved'
-                  : 'import.draftPending',
+                  : draft.status === 'idle'
+                    ? 'import.draftAuto'
+                    : 'import.draftPending',
             )}
           </p>
           <Button
@@ -747,6 +748,7 @@ function ImportEditor({
       <fieldset className="contents" disabled={switching} aria-busy={switching}>
         {stage.kind === 'source' ? (
           <ImportSource
+            onPrompt={() => setPrompt(true)}
             decks={tree}
             deck={deck}
             raw={raw}

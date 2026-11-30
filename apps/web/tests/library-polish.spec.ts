@@ -48,10 +48,10 @@ const states = [
 ];
 const labels = [
   'New',
-  'Partly started',
+  'In progress',
   'Learning',
   'Learning',
-  'Practiced',
+  'In review',
   'No cards',
   'Known',
   'Set aside',
@@ -116,11 +116,8 @@ for (const theme of ['light', 'dark'] as const) {
       fullPage: true,
     });
     await page.getByRole('button', { name: /^Words for everyday conversations/ }).click();
-    await expect(page.getByRole('progressbar', { name: 'Known Notes' })).toHaveAttribute(
-      'aria-valuenow',
-      '0',
-    );
-    await expect(page.getByText('Not started yet', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Start practice', exact: true })).toBeEnabled();
+    await expect(page.getByRole('progressbar', { name: 'Known Notes' })).toHaveCount(0);
     for (const [index, label] of labels.entries()) {
       const row = page.getByRole('button', { name: new RegExp(`^Example ${index + 1} `) });
       await expect(row.getByText(label, { exact: true })).toBeVisible();
@@ -128,7 +125,7 @@ for (const theme of ['light', 'dark'] as const) {
     }
     await expect(page.locator('[aria-label="New cards: 1, Practiced cards: 2"]')).toBeVisible();
     await expect(page.locator('[aria-label="Practiced cards: 3"]')).toBeVisible();
-    await expect(page.getByText(/Mixed|In review|due now/)).toHaveCount(0);
+    await expect(page.getByText(/Mixed|due now/)).toHaveCount(0);
     await page.screenshot({
       path: info.outputPath('progress.png'),
       animations: 'disabled',
@@ -139,8 +136,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('button', { name: 'Import into', exact: true })).toContainText(
       'Words for everyday conversations',
     );
-    await page.getByRole('button', { name: 'More import actions' }).click();
-    await page.getByRole('menuitem', { name: 'Copy the prompt' }).click();
+    await page.getByRole('button', { name: 'Copy the prompt' }).click();
     await expect(page.getByRole('dialog', { name: 'Copy the prompt' })).toBeVisible();
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     await page.getByRole('button', { name: 'Import into', exact: true }).click();

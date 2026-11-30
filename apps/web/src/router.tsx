@@ -393,6 +393,8 @@ const settingsRoute = createRoute({
 const learningPlanRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/settings/learning-plan',
+  validateSearch: (search: Record<string, unknown>): { from?: 'progress' } =>
+    search['from'] === 'progress' ? { from: 'progress' } : {},
   component: LearningPlanScreen,
   staticData: { navTab: '/settings' },
 });

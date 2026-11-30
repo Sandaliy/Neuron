@@ -17,12 +17,14 @@ export function Switch({
   label,
   disabled = false,
   id,
+  describedBy,
 }: {
   readonly checked: boolean;
   readonly onChange: (checked: boolean) => void;
   readonly label: string;
   readonly disabled?: boolean;
   readonly id?: string;
+  readonly describedBy?: string;
 }) {
   return (
     <RadixSwitch.Root
@@ -31,6 +33,7 @@ export function Switch({
       disabled={disabled}
       onCheckedChange={onChange}
       aria-label={label}
+      aria-describedby={describedBy}
       data-slot="switch"
       className={[
         'relative h-32 w-56 shrink-0 rounded-full',

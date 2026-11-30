@@ -212,7 +212,6 @@ export function OfflineAccess() {
             )}
           </div>
         )}
-        {shell.waiting && <p className="text-13 text-secondary">{t('offline.update')}</p>}
         {work.attention > 0 && (
           <div className="flex flex-col gap-16 border-t border-subtle pt-16">
             <PendingReviews />
@@ -225,9 +224,8 @@ export function OfflineAccess() {
         )}
         <div className="border-t border-subtle pt-4">
           <Disclosure quiet title={t('offline.works')} open={details} onOpenChange={setDetails}>
-            <div className="flex flex-col gap-12 text-13 text-secondary">
+            <div className="flex flex-col gap-8 text-14 text-secondary">
               <p>{t('offline.works.available')}</p>
-              <p>{t('offline.works.needsConnection')}</p>
               {state.available && <p>{t('offline.ready')}</p>}
               {state.offline && (
                 <p>

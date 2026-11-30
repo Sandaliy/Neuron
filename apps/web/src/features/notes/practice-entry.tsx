@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query';
-import { SlidersHorizontal } from 'lucide-react';
 import { useEffect } from 'react';
 
 import { useTranslate } from '../../i18n/locale';
@@ -89,11 +88,11 @@ export function PracticeEntry({
     .filter(Boolean)
     .join(' · ');
   return (
-    <Card className="flex flex-col gap-16">
-      <div className="flex w-full flex-wrap items-center justify-between gap-8">
-        <h2 className="text-17 text-primary">{t('practice.title')}</h2>
+    <Card className="relative flex flex-col">
+      <div className="flex h-24 items-center justify-between gap-8">
+        <h2 className="shrink-0 text-17 text-primary">{t('practice.title')}</h2>
         {run && total > 0 && (
-          <span className="text-13 text-primary tabular-nums">
+          <span className="min-w-0 truncate text-13 text-primary tabular-nums">
             {known === total
               ? t('practice.allKnown', { total })
               : t('practice.knownSummary', { known, total })}
@@ -107,20 +106,14 @@ export function PracticeEntry({
           onRetry={summary.retry}
         />
       ) : undefined}
-      {!summary.error && (
-        <div className="flex flex-col gap-8" aria-busy={summary.pending || undefined}>
-          <Progress value={known} max={total} label={t('practice.knownProgress')} />
-          <p className="h-20 truncate text-13 text-secondary tabular-nums">
-            {total
-              ? remaining || t('practice.cleared')
-              : t(summary.pending ? 'common.loading' : 'practice.notStarted')}
-          </p>
-        </div>
-      )}
-      <div className="flex flex-col gap-8">
+      {/* Keep the search and Note positions stable while the saved run arrives. */}
+      <p className="h-24 truncate text-14 text-secondary tabular-nums">
+        {total > 0 ? remaining : null}
+      </p>
+      <div className="grid grid-cols-2 gap-8 [&>button]:h-48 [&>button]:px-8 [&>button]:py-4">
         <Button
-          full
           variant="primary"
+          busy={summary.pending}
           aria-disabled={!available || undefined}
           disabled={available && (summary.pending || !!summary.error)}
           onClick={() => open('resume')}
@@ -129,15 +122,18 @@ export function PracticeEntry({
         </Button>
         <Button
           variant="quiet"
-          className="text-13"
           aria-disabled={!available || undefined}
           disabled={available && (summary.pending || !!summary.error)}
           onClick={() => open('setup')}
         >
-          <SlidersHorizontal size={16} aria-hidden="true" />
           {t('practice.settings')}
         </Button>
       </div>
+      {total > 0 && (
+        <div className="absolute inset-x-20 bottom-8">
+          <Progress value={known} max={total} label={t('practice.knownProgress')} />
+        </div>
+      )}
     </Card>
   );
 }
