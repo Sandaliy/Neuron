@@ -17,12 +17,14 @@ import { learningWaves } from './learning-waves.js';
 
 import type { DailyStudySessionRequest } from './api/study.js';
 import type { DeckSettings, ResolvedDeckSettings } from './deck-settings.js';
+import type { WaveNoteMetadata, WaveOrder } from './learning-waves.js';
 
 export interface PlanningDeck {
   readonly id: string;
   readonly parentId: string | null;
   readonly kind: string;
   readonly settings?: DeckSettings | null;
+  readonly waveOrder?: WaveOrder | undefined;
 }
 
 /** One deterministic planning pipeline for authenticated and downloaded collections. */
@@ -33,15 +35,19 @@ export function planDailyStudy(input: {
   readonly explicitScope: boolean;
   readonly settings: ResolvedDeckSettings;
   readonly cards: readonly WorkloadCard[];
-  /** Notes marked Unsure in triage. They start first inside their wave. */
-  readonly unsureNoteIds?: ReadonlySet<string>;
+  readonly waveNotes: ReadonlyMap<string, WaveNoteMetadata>;
   readonly allLogs: readonly WorkloadReview[];
   readonly body: DailyStudySessionRequest;
   readonly now: Date;
 }) {
   const { account, collections, scopeDeckIds, settings, allLogs, body, now } = input;
   // Waves only order new material; the throttle below still decides how much.
-  const waves = learningWaves(input.cards, input.unsureNoteIds ?? new Set());
+  const rankedDecks = new Set(
+    collections
+      .filter((deck) => deck.kind === 'deck' && deck.waveOrder === 'rank')
+      .map(({ id }) => id),
+  );
+  const waves = learningWaves(input.cards, input.waveNotes, rankedDecks);
   const cards = waves.cards;
   const byDeck = new Map(collections.map((deck) => [deck.id, deck]));
   const scope = input.explicitScope ? scopeDeckIds : undefined;

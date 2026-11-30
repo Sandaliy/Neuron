@@ -423,34 +423,39 @@ planning in one place only, the order of new material inside a wave, below.
 
 ## Learning waves
 
-A Deck's Notes in Study are taken in creation order, which for an import is the order of the file, and
-cut into waves of 50 (`WAVE_SIZE` in `packages/shared/src/learning-waves.ts`). A Note has started once
-any of its Cards has left `new`. The current wave is the first one that still holds a Note that has not
-started. Known, Set aside and Draft Notes have no Cards in planning, so they are in no wave, and the
-waves close up around them. A Note started over with Restart learning is back in its own wave.
+Waves divide each Deck's Notes in Study into groups of 50 (`WAVE_SIZE` in
+`packages/shared/src/learning-waves.ts`). Deck options > Learning wave order defaults to Source order.
+It uses creation order, which follows file order for imported Notes. Frequency rank sorts smaller saved
+ranks first, breaks ties by Note ID, and puts unranked Notes last in source order. Set the order online,
+then sync the Deck to use it offline.
+
+A Note has started once any of its Cards has left `new`. The current wave is the first one with an
+unstarted Note. Known, Set aside and Draft Notes have no Cards in planning, so the waves close up around
+them. Restart learning brings a Note back into the wave that contains it. Changing the order recomputes
+wave membership from current Notes and preserves each Note's learning history.
 
 Waves change **which** new Cards fill the places the throttle allows, never **how many**. The planner
 gives every new Card an admission rank, `3 × wave + (started Note ? 0 : Unsure ? 1 : 2)`, and
-`orderNewCards` sorts by that rank before the existing due/id order. The "started Note" term is a
-direction opened by progression (below); for a Note's first Card the order is the one waves always had. The forecast, the budget, the backlog stop, the daily ceiling and
-the per-Deck merging of streams are untouched; the core test holds the count and the allowance equal
-with and without ranks. Without triage marks, waves only restate creation order.
+`orderNewCards` sorts by that rank before the existing due/id order. Frequency rank adds a fraction
+from the Note's position within the wave to keep frequency order inside each priority group. A
+started Note's newly opened direction has the first priority group. The forecast, budget, backlog
+stop, daily ceiling and the per-Deck merging of streams still apply.
 
 Unsure goes first inside its wave, by owner decision on 2026-11-01. The learning case: an Unsure Note
 is often partly known, so its first answer settles it quickly, and a confident first answer starts with
 a long interval, which costs less later than a New Note does. The throttle prices every new Card the
 same, so admitting cheaper material first can only leave the forecast pessimistic, never optimistic.
-The cost: inside one wave, an Unsure Note can start before a New Note the file put earlier. Nothing
-moves further than one wave, so a frequency list keeps its shape at the scale of 50 Notes. The two
+Inside one wave, an Unsure Note can start before an earlier New Note. Each Note stays in its wave, so
+the chosen order determines which 50 Notes are grouped together. The two
 rejected options were Unsure as plain New (the mark would mean nothing) and every Unsure before any New
 (in a frequency list, rare Unsure words would push common New words weeks back).
 
-Nothing about a wave is stored. Every plan works the waves out from the Cards it plans with and the
-Unsure marks it can see, so the server and an offline plan agree by construction. The server reads the
-marks with one query beside the planning Cards. A device planning offline reads the marks in its
-download and applies its own triage decisions that are not yet delivered, conservatively: a Known
-decision takes a Note out and an Unsure or New decision orders it, but a Known Note returning to Study
-waits for the server, which may still refuse it.
+Each plan derives the waves from its Cards, Deck order, saved ranks and Unsure marks. Migration 0021
+adds the order to the Deck row, outside its inherited settings. Older downloads use Source order
+until the order arrives in the revision stream. The server reads marks and relevant ranks in one
+query beside the planning Cards. An offline plan reads the same data from its complete download and
+applies local triage decisions. A Known decision takes a Note out, an Unsure or New decision affects
+its priority, and a Known Note returning to Study waits for the server.
 
 Each plan reports, per Deck: the current wave's number and size, how many of its Notes have started,
 how many wait and how many of those are Unsure, how many Notes wait in later waves, and how many Notes

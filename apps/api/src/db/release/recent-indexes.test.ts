@@ -48,12 +48,13 @@ async function fingerprint() {
   return withPool(ownerUrl, async (pool) => {
     const rows = [];
     for (const table of ['notes', 'cards', 'reviews', 'decks', 'user']) {
-      // Only the columns introduced by direction progression are outside
-      // this comparison. Preserve existing columns and nested JSON nulls.
+      // Compare the columns present before these migrations, including JSON nulls.
       const projection =
         table === 'cards'
           ? "to_jsonb(t) - 'unlock_reason' - 'unlocked_by_review_id' - 'was_suspended'"
-          : 'to_jsonb(t)';
+          : table === 'decks'
+            ? "to_jsonb(t) - 'wave_order'"
+            : 'to_jsonb(t)';
       const result = await pool.query(
         `select count(*)::int as count, md5(string_agg((${projection})::text, '' order by id)) as digest from "${table}" t`,
       );
@@ -207,26 +208,29 @@ describe.skipIf(!configured)('recent Note index migration safety', () => {
     expect(await fingerprint()).toEqual(baseline);
   });
 
-  it('rolls back earlier migration statements when 0020 finds an occupied Card table', async () => {
-    await withPool(ownerUrl, async (pool) => {
-      const reader = await pool.connect();
-      try {
-        await reader.query('begin');
-        await reader.query('lock table cards in access share mode');
-        const failure = await applyMigrations(ownerUrl).then(
-          () => undefined,
-          (error: unknown) => error,
-        );
-        expect(sqlState(failure)).toBe('55P03');
-      } finally {
-        await reader.query('rollback');
-        reader.release();
-      }
-    });
-    expect((await inspectMigrationJournal(ownerUrl)).state).toBe('behind');
-    expect(await recentIndexes()).toEqual([]);
-    expect(await fingerprint()).toEqual(baseline);
-  });
+  it.each(['cards', 'decks'])(
+    'rolls back earlier migrations when %s is occupied',
+    async (table) => {
+      await withPool(ownerUrl, async (pool) => {
+        const reader = await pool.connect();
+        try {
+          await reader.query('begin');
+          await reader.query(`lock table ${table} in access share mode`);
+          const failure = await applyMigrations(ownerUrl).then(
+            () => undefined,
+            (error: unknown) => error,
+          );
+          expect(sqlState(failure)).toBe('55P03');
+        } finally {
+          await reader.query('rollback');
+          reader.release();
+        }
+      });
+      expect((await inspectMigrationJournal(ownerUrl)).state).toBe('behind');
+      expect(await recentIndexes()).toEqual([]);
+      expect(await fingerprint()).toEqual(baseline);
+    },
+  );
 
   it('applies through the trusted production policy, keeps all data/timestamps and retains restricted-role RLS', async () => {
     const started = performance.now();
@@ -258,6 +262,13 @@ describe.skipIf(!configured)('recent Note index migration safety', () => {
     }
     expect(await fingerprint()).toEqual(baseline);
     await withPool(ownerUrl, async (pool) => {
+      expect((await pool.query('select distinct wave_order from decks')).rows).toEqual([
+        { wave_order: 'source' },
+      ]);
+      await expect(pool.query("update decks set wave_order = 'other'")).rejects.toMatchObject({
+        code: '23514',
+        constraint: 'decks_wave_order_known',
+      });
       const result = await pool.query(
         'select unlock_reason, unlocked_by_review_id, was_suspended from cards',
       );

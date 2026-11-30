@@ -42,6 +42,7 @@ export function serialiseDeck(row: DeckRow): Deck {
     position: row.position,
     path: row.path,
     settings: row.settings ?? null,
+    waveOrder: row.waveOrder,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     rev: row.rev,

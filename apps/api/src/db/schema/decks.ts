@@ -10,7 +10,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import type { DeckSettings } from '@neuron/shared';
+import type { DeckSettings, WaveOrder } from '@neuron/shared';
 
 import { id, instant, withoutNulls } from './columns.js';
 import { owned } from './owned.js';
@@ -51,9 +51,14 @@ export const decks = pgTable(
       .default(sql`'{}'::uuid[]`),
     /** Null means inherit from the parent, and from the user at the root. */
     settings: jsonb('settings').$type<DeckSettings>(),
+    waveOrder: text('wave_order').$type<WaveOrder>().notNull().default('source'),
   },
   (table) => [
     check('decks_kind_known', sql`${table.kind} in ('folder', 'deck')`),
+    check(
+      'decks_wave_order_known',
+      sql`${table.waveOrder} = 'source' or (${table.kind} = 'deck' and ${table.waveOrder} = 'rank')`,
+    ),
     check(
       'decks_purge_requires_deleted',
       sql`${table.purgedAt} is null or ${table.deletedAt} is not null`,

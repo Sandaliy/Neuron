@@ -116,9 +116,9 @@ describe.skipIf(!database)('learning waves in the Daily Study plan', () => {
     const STRANGER = 'learning-waves-stranger';
     await createUser(database!, STRANGER, { timezone: 'UTC' });
     const theirs = repositoriesFor(database!, STRANGER);
-    expect(await theirs.notes.unsureIn([deckId])).toEqual([]);
-    expect((await repositories.notes.unsureIn([deckId])).sort()).toEqual(
-      [notes[40], notes[55]].sort(),
-    );
+    expect(await theirs.notes.waveMetadata([deckId], [deckId])).toEqual([]);
+    expect(
+      (await repositories.notes.waveMetadata([deckId], [])).map(({ id }) => id).sort(),
+    ).toEqual([notes[40], notes[55]].sort());
   });
 });

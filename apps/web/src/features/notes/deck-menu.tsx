@@ -2,17 +2,20 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 
-import type { DeckNode } from '@neuron/shared';
+import type { DeckNode, WaveOrder } from '@neuron/shared';
 import { uuidV7 } from '@neuron/shared';
 
 import { useTranslate } from '../../i18n/locale';
 import { describe, request } from '../../lib/api';
 import { hasServerAuthority } from '../../lib/capabilities';
 import { DECK_TREE_KEY, useDeckActions, useDeckTree } from '../../lib/decks';
+import { useDialogState } from '../../lib/dialog-state';
+import { writeEntities } from '../../lib/entity-writes';
 import { NOTE_KEY } from '../../lib/notes';
 import { Button } from '../../ui/button';
 import { Dialog, DialogBody, DialogFooter } from '../../ui/dialog';
 import { Menu, MenuItem, MenuSeparator } from '../../ui/menu';
+import { Segmented } from '../../ui/segmented';
 import { ErrorState } from '../../ui/states';
 import { useToast } from '../../ui/toast';
 import { DeckSettingsDialog } from '../library/deck-dialogs';
@@ -42,12 +45,29 @@ export function DeckMenu({
   const tree = useDeckTree();
   const actions = useDeckActions();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [orderOpen, setOrderOpen] = useState(false);
+  const currentOrder = deck.waveOrder ?? 'source';
+  const [order, setOrder] = useDialogState(orderOpen, currentOrder);
   const participation = actions.update;
   function canAct() {
     if (available && hasServerAuthority() && !tree.local) return true;
     toast.show(t('offline.serverRequired'));
     return false;
   }
+  const saveOrder = useMutation({
+    mutationKey: ['study-configuration'],
+    mutationFn: (waveOrder: WaveOrder) =>
+      writeEntities(client, [deckId], () =>
+        request(`/decks/${deckId}`, { method: 'PATCH', body: { waveOrder } }),
+      ),
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: DECK_TREE_KEY }),
+        client.invalidateQueries({ queryKey: ['study-plan'] }),
+      ]);
+      setOrderOpen(false);
+    },
+  });
   const restart = useMutation({
     mutationFn: (id: string) =>
       request(`/decks/${deckId}/restart-learning`, { method: 'POST', body: { id } }),
@@ -80,6 +100,16 @@ export function DeckMenu({
       <Menu label={t('deck.menu')}>
         <MenuItem unavailable={!available} onSelect={() => canAct() && setSettingsOpen(true)}>
           {t('study.skills')}
+        </MenuItem>
+        <MenuItem
+          unavailable={!available}
+          onSelect={() => {
+            if (!canAct()) return;
+            saveOrder.reset();
+            setOrderOpen(true);
+          }}
+        >
+          {t('waves.orderTitle')}
         </MenuItem>
         <MenuItem onSelect={() => void navigate({ to: '/library/duplicates', search: { deckId } })}>
           {t('duplicates.title')}
@@ -115,6 +145,44 @@ export function DeckMenu({
           {t('learning.restart')}
         </MenuItem>
       </Menu>
+      <Dialog
+        open={orderOpen}
+        onOpenChange={setOrderOpen}
+        dismissable={!saveOrder.isPending}
+        title={t('waves.orderTitle')}
+        description={t('waves.orderHint')}
+      >
+        <DialogBody>
+          <Segmented
+            label={t('waves.orderTitle')}
+            value={order}
+            disabled={saveOrder.isPending}
+            onChange={setOrder}
+            options={[
+              { value: 'source', label: t('waves.orderSource') },
+              { value: 'rank', label: t('waves.orderRank') },
+            ]}
+          />
+          {saveOrder.error && (
+            <ErrorState message={t(describe(saveOrder.error).key)} retryLabel={t('common.retry')} />
+          )}
+        </DialogBody>
+        <DialogFooter>
+          <Button onClick={() => setOrderOpen(false)} disabled={saveOrder.isPending}>
+            {t('common.cancel')}
+          </Button>
+          <Button
+            variant="primary"
+            disabled={order === currentOrder}
+            busy={saveOrder.isPending}
+            onClick={() => {
+              if (canAct()) saveOrder.mutate(order);
+            }}
+          >
+            {t('common.save')}
+          </Button>
+        </DialogFooter>
+      </Dialog>
       <Dialog
         open={!!operation}
         onOpenChange={(open) => {

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { deckSettingsSchema, hasBothLanguagesOrNeither } from '../deck-settings.js';
+import { waveOrderSchema } from '../learning-waves.js';
 
 import { idSchema, nameSchema } from './common.js';
 
@@ -22,6 +23,7 @@ export const deckSchema = z.object({
   /** Ancestors, root first, this deck not included. */
   path: z.array(idSchema),
   settings: deckSettingsSchema.nullable(),
+  waveOrder: waveOrderSchema.optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
   rev: z.number().int(),
@@ -93,9 +95,11 @@ export const updateDeckSchema = z
     name: nameSchema.optional(),
     /** Null clears the deck's own settings, so it inherits again. */
     settings: deckSettingsSchema.nullish(),
+    waveOrder: waveOrderSchema.optional(),
   })
   .refine(
-    (value) => value.name !== undefined || value.settings !== undefined,
+    (value) =>
+      value.name !== undefined || value.settings !== undefined || value.waveOrder !== undefined,
     'needs something to change',
   );
 

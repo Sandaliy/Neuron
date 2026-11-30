@@ -584,10 +584,12 @@ export function planDownloadedStudy(
     scopeDeckIds,
     explicitScope: scope !== undefined,
     settings: resolveDeckSettings([account.settings, ...chain.map((deck) => deck.settings)]),
-    unsureNoteIds: new Set(
+    waveNotes: new Map(
       [...notes.values()]
-        .filter((note) => note.status === 'active' && note.triage === 'unsure')
-        .map((note) => note.id),
+        .filter(
+          (note) => selected.has(note.deckId) && (note.rank !== null || note.triage === 'unsure'),
+        )
+        .map((note) => [note.id, { rank: note.rank, unsure: note.triage === 'unsure' }]),
     ),
     cards: pool.map((card) => ({
       id: card.id,

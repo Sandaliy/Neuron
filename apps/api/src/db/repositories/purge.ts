@@ -99,7 +99,7 @@ export function purgeRepository(userId: string, run: Runner) {
         if (deckIds.length)
           await tx
             .update(decks)
-            .set({ ...mark, name: '', settings: null, deletionId: null })
+            .set({ ...mark, name: '', settings: null, waveOrder: 'source', deletionId: null })
             .where(and(eq(decks.userId, userId), inArray(decks.id, deckIds)));
         const ids = [...deckIds, ...found.noteIds, ...found.cardIds];
         const conflictEntities = [

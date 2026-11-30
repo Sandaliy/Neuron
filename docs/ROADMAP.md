@@ -126,7 +126,7 @@ Typing tolerance, grammar drills and richer speech remain deferred as described 
 
 ## 6. Remaining committed roadmap
 
-### Milestone 8: Offline collection and synchronization — next active milestone
+### Milestone 8: Offline collection and synchronization
 
 **Purpose**
 
@@ -183,11 +183,12 @@ manageable after import.
 Phase 9.0, the triage sweep, is on `main` (PR #69) and waits for installed-iPhone acceptance. Known is
 the existing `known` status; Unsure and New stay in Study with a recorded mark.
 
-Phase 9.1, visible learning waves, is implemented on `work/learning-waves`. A Deck's Notes in Study are
-cut into waves of 50 in source order; Unsure Notes start first inside their wave (owner decision,
-2026-11-01); the time-based throttle still decides how many start. The Deck screen shows the current
-wave, what Study lets in today or why it lets in none, when the next wave starts and how much waits after
-it. Today names the wave instead of every new Note. Rank order for waves remains.
+Phase 9.1, visible learning waves, is on protected `main` (PR #73). A Deck's Notes in Study are cut
+into waves of 50. Unsure Notes start first inside their wave (owner decision, 2026-11-01). The time
+budget governs how much starts. The Deck screen explains the current wave and Today shows how much
+is waiting in it. The frequency-rank option lets each Deck opt into using its saved Note ranks.
+Each Deck defaults to Source order. The authenticated and downloaded planners use the same ordering
+rules. See `STATE.md` for release status and `algorithm.md` for the ordering rules.
 
 Phase 9.2, Progressive Directions, is on protected `main` (PR #86). Later ladder rungs
 open from the preceding rung's FSRS stability (Recall at 14 days, Typing at 21 by default), on the server,
@@ -203,7 +204,7 @@ integrity-safe contract for moving history or identity exists. See `docs/problem
 **Core deliverables**
 
 - Add a fast triage sweep for Known, Unsure, and New decisions. (Phase 9.0)
-- Admit new material in visible finite waves ordered by rank or source order. (Phase 9.1, source order)
+- Admit new material in visible finite waves ordered by rank or source order. (Phase 9.1)
 - Release additional card directions progressively from demonstrated stability and deck policy.
   (Phase 9.2, server-opened from the ladder's FSRS stability thresholds)
 - Explain when new material is paused and when capacity is likely to return. (Phase 9.1, per Deck)

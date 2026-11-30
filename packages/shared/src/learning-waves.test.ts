@@ -8,6 +8,8 @@ import { resolveDeckSettings } from './deck-settings.js';
 import { WAVE_SIZE, learningWaves, waveRank } from './learning-waves.js';
 import { planDailyStudy } from './study-planner.js';
 
+import type { WaveNoteMetadata } from './learning-waves.js';
+
 const NOW = new Date('2026-11-02T12:00:00Z');
 const id = (index: number) => `n-${String(index).padStart(5, '0')}`;
 
@@ -27,7 +29,7 @@ const range = (from: number, to: number) =>
 
 describe('cutting a Deck into waves', () => {
   it('cuts in file order into waves of fifty and points at the first unfinished one', () => {
-    const [summary] = learningWaves(deck('d', 120), new Set()).decks;
+    const [summary] = learningWaves(deck('d', 120), new Map()).decks;
 
     expect(WAVE_SIZE).toBe(50);
     expect(summary).toEqual({
@@ -45,23 +47,23 @@ describe('cutting a Deck into waves', () => {
 
   it('moves on once every Note of a wave has an answered Card', () => {
     const started = new Set([...range(0, 50), 50, 51, 52]);
-    const [summary] = learningWaves(deck('d', 120, started), new Set()).decks;
+    const [summary] = learningWaves(deck('d', 120, started), new Map()).decks;
 
     expect(summary).toMatchObject({ number: 2, size: 50, started: 3, waiting: 47, later: 20 });
   });
 
   it('holds the last, shorter wave and then nothing once everything has started', () => {
-    const last = learningWaves(deck('d', 120, range(0, 110)), new Set()).decks[0];
+    const last = learningWaves(deck('d', 120, range(0, 110)), new Map()).decks[0];
     expect(last).toMatchObject({ number: 3, size: 20, started: 10, waiting: 10, later: 0 });
 
-    const done = learningWaves(deck('d', 120, range(0, 120)), new Set()).decks[0];
+    const done = learningWaves(deck('d', 120, range(0, 120)), new Map()).decks[0];
     expect(done).toMatchObject({ number: 0, count: 3, size: 0, waiting: 0, later: 0 });
   });
 
   it('brings a restarted Note back into its own wave', () => {
     // Note 3 of the first wave was started over: its Card is new again.
     const started = new Set([...range(0, 60)].filter((index) => index !== 3));
-    const [summary] = learningWaves(deck('d', 120, started), new Set()).decks;
+    const [summary] = learningWaves(deck('d', 120, started), new Map()).decks;
 
     expect(summary).toMatchObject({ number: 1, started: 49, waiting: 1, later: 60 });
   });
@@ -72,15 +74,15 @@ describe('cutting a Deck into waves', () => {
       ...reviewCard({ id: 'second', noteId: cards[0]!.noteId }, 5, NOW),
       deckId: 'd',
     };
-    const [summary] = learningWaves([...cards, sibling], new Set()).decks;
+    const [summary] = learningWaves([...cards, sibling], new Map()).decks;
 
     expect(summary).toMatchObject({ size: 10, started: 1, waiting: 9 });
   });
 
   it('keeps every Deck to its own waves and does not depend on input order', () => {
     const cards = [...deck('b', 60), ...deck('a', 10)];
-    const forward = learningWaves(cards, new Set());
-    const backward = learningWaves([...cards].reverse(), new Set());
+    const forward = learningWaves(cards, new Map());
+    const backward = learningWaves([...cards].reverse(), new Map());
 
     expect(forward.decks.map((row) => [row.deckId, row.count])).toEqual([
       ['a', 1],
@@ -96,8 +98,10 @@ describe('cutting a Deck into waves', () => {
 describe('Unsure first inside a wave', () => {
   it('ranks Unsure before New in the same wave and never ahead of an earlier wave', () => {
     const cards = deck('d', 120);
-    const unsure = new Set([cards[40]!.noteId, cards[60]!.noteId]);
-    const { cards: ranked, decks } = learningWaves(cards, unsure);
+    const metadata = new Map(
+      [40, 60].map((index) => [cards[index]!.noteId, { rank: null, unsure: true }]),
+    );
+    const { cards: ranked, decks } = learningWaves(cards, metadata);
     const rankOf = (index: number) => ranked[index]!.admissionRank;
 
     expect(rankOf(40)).toBe(waveRank(0, true));
@@ -111,15 +115,19 @@ describe('Unsure first inside a wave', () => {
 });
 
 describe('waves in the shared planner', () => {
-  const plan = (cards: readonly WorkloadCard[], unsure?: ReadonlySet<string>) =>
+  const plan = (
+    cards: readonly WorkloadCard[],
+    waveNotes: ReadonlyMap<string, WaveNoteMetadata> = new Map(),
+    rank = false,
+  ) =>
     planDailyStudy({
       account: { id: 'account', settings: {}, timezone: 'UTC', dayCutoffHour: 4 },
-      collections: [{ id: 'd', parentId: null, kind: 'deck' }],
+      collections: [{ id: 'd', parentId: null, kind: 'deck', waveOrder: rank ? 'rank' : 'source' }],
       scopeDeckIds: ['d'],
       explicitScope: false,
       settings: resolveDeckSettings([]),
       cards,
-      ...(unsure ? { unsureNoteIds: unsure } : {}),
+      waveNotes,
       allLogs: [],
       body: dailyStudySessionRequestSchema.parse({}),
       now: NOW,
@@ -127,7 +135,9 @@ describe('waves in the shared planner', () => {
 
   it('admits as many new Notes as before, Unsure ones of the current wave first', () => {
     const cards = deck('d', 300);
-    const unsure = new Set([45, 49, 120].map((index) => cards[index]!.noteId));
+    const unsure = new Map(
+      [45, 49, 120].map((index) => [cards[index]!.noteId, { rank: null, unsure: true }]),
+    );
     const plain = plan(cards);
     const waved = plan(cards, unsure);
     const started = waved.cards.map((card) => card.noteId);
@@ -168,6 +178,49 @@ describe('waves in the shared planner', () => {
     );
   });
 
+  it('uses the frequency list for wave boundaries and admission within each priority group', () => {
+    const cards = deck('d', 60);
+    const metadata = new Map(
+      cards.map((card, index) => [
+        card.noteId,
+        {
+          rank: index < 2 ? null : Math.floor((59 - index) / 2),
+          unsure: index === 40 || index === 0,
+        },
+      ]),
+    );
+    const source = plan(cards, metadata);
+    const ranked = plan([...cards].reverse(), metadata, true);
+    const rankedIndices = Array.from({ length: 29 }, (_, pair) => [58 - pair * 2, 59 - pair * 2])
+      .flat()
+      .filter((index) => index !== 40);
+
+    expect(source.waves[0]).toMatchObject({ unsure: 2, later: 10 });
+    expect(ranked.waves[0]).toMatchObject({ order: 'rank', unsure: 1, later: 10 });
+    expect(ranked.newCards.allowed).toBe(source.newCards.allowed);
+    expect(ranked.newCount).toBe(source.newCount);
+    expect(ranked.cards.map((card) => card.noteId)).toEqual(
+      [40, ...rankedIndices].slice(0, ranked.newCount).map((index) => cards[index]!.noteId),
+    );
+  });
+
+  it('orders unranked Notes last and keeps source order for equal and missing ranks', () => {
+    const cards = deck('d', 6);
+    const metadata = new Map(
+      (
+        [
+          [2, 20],
+          [3, 0],
+          [4, 20],
+          [5, 1],
+        ] as const
+      ).map(([index, rank]) => [cards[index]!.noteId, { rank, unsure: false }]),
+    );
+    expect(plan(cards, metadata, true).cards.map((card) => card.noteId)).toEqual(
+      [3, 5, 2, 4, 0, 1].map((index) => cards[index]!.noteId),
+    );
+  });
+
   it('starts nothing of a later wave while the throttle stops new material', () => {
     // Reviews owed far beyond the budget: a backlog, so no new Cards today.
     const owed = Array.from({ length: 600 }, (_, index) => ({
@@ -178,7 +231,7 @@ describe('waves in the shared planner', () => {
       ),
       deckId: 'd',
     }));
-    const result = plan([...owed, ...deck('d', 80)], new Set());
+    const result = plan([...owed, ...deck('d', 80)]);
 
     expect(result.newCount).toBe(0);
     expect(result.waves[0]).toMatchObject({ today: 0 });
