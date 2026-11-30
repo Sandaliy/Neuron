@@ -317,8 +317,14 @@ for (const rejection of ['transport', 'not_authenticated', 'password_change_requ
     await page.clock.install();
     await page.goto('/library');
     await expectTab(page, 'Library');
-    await page.route('**/api/account', (route) =>
-      rejection === 'transport'
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/api/account', async (route) => {
+      // Revalidation may start when the clock advances, before the click.
+      await held;
+      return rejection === 'transport'
         ? route.abort('failed')
         : route.fulfill({
             status: rejection === 'not_authenticated' ? 401 : 403,
@@ -329,10 +335,14 @@ for (const rejection of ['transport', 'not_authenticated', 'password_change_requ
                 correlationId: 'acceptance-session',
               },
             },
-          }),
-    );
+          });
+    });
     await page.clock.fastForward(31_000);
-    await page.getByRole('link', { name: 'Settings', exact: true }).click();
+    try {
+      await page.getByRole('link', { name: 'Settings', exact: true }).click();
+    } finally {
+      release();
+    }
     if (rejection === 'transport') {
       await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
       await expectTab(page, 'Settings');

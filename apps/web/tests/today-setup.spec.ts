@@ -166,7 +166,16 @@ test('multi-Deck Study mode explains missing skills without bulk editing', async
   );
   await page.goto('/');
   await page.getByRole('button', { name: 'Study setup', exact: true }).click();
+  const listeningPlan = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/study/session' &&
+      response.request().postDataJSON()?.direction === 'listening' &&
+      response.ok(),
+  );
   await page.getByRole('combobox', { name: 'Study mode' }).selectOption('listening');
+  await listeningPlan;
+  // The placeholder plan moves Study setup while the new plan loads.
+  await expect(page.getByRole('heading', { name: 'You are caught up', exact: true })).toBeVisible();
   await expect(page.getByText('Listening off in 2 decks')).toBeVisible();
   await expect(page.getByText('Deck 1, Deck 2', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Review decks', exact: true }).click();
