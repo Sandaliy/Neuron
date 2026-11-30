@@ -105,7 +105,9 @@ for (const theme of THEMES) {
 
     test('learning plan settings', async ({ page }) => {
       await usePreferences(page, { theme, locale: 'en', glass: 'off' });
-      await useFixtures(page);
+      await useFixtures(page, {
+        decks: decksWithSettings({ d3: { targetLanguage: 'de' }, d7: { targetLanguage: 'en' } }),
+      });
       await page.goto('/settings/learning-plan');
       await page.getByText('Set shares', { exact: true }).click();
       await page.getByLabel('German (%)', { exact: true }).fill('60');

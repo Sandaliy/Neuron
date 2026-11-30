@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { useFixtures, usePreferences } from './fixtures';
+import { decksWithSettings, useFixtures, usePreferences } from './fixtures';
 import { useProgressFixture } from './progress-fixture';
 
 test('shows measured progress and changes the attribution group', async ({ page }) => {
@@ -9,16 +9,41 @@ test('shows measured progress and changes the attribution group', async ({ page 
   await useProgressFixture(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'Progress', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Last 30 study days' })).toBeVisible();
+  await expect(page.getByRole('radio', { name: '30 days' })).toBeVisible();
+  await expect(page.getByText('20 of 30 days studied')).toBeVisible();
+  await page.getByRole('button', { name: 'Review details' }).click();
   await expect(page.getByText('Recalled 89% · 268 of 300 review attempts').first()).toBeVisible();
-  await expect(page.getByRole('table').getByText('Est. review min')).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Dec 1 · estimated 7.7 min · planned 15 min' })
+    .press('Enter');
+  await expect(page.getByText('Est. 7.7 min', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Overdue and recall' }).click();
   await expect(page.getByText('Estimated to clear by Dec 2', { exact: false })).toBeVisible();
   await page.getByRole('combobox', { name: 'Group progress by' }).selectOption('source');
   await expect(page.getByText('Lesson one')).toBeVisible();
+  await page.getByRole('button', { name: 'Learning plan' }).click();
+  await page.getByRole('button', { name: 'Progress', exact: true }).click();
+  await expect(page).toHaveURL(/progress$/);
+});
+
+test('keeps Progress compact before the first study session', async ({ page }) => {
+  await useFixtures(page);
+  await useProgressFixture(page, true);
+  await page.goto('/progress');
+  await expect(page.getByText('No study activity in this period.')).toBeVisible();
+  await expect(page.getByText('No reviews expected over the next seven days.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Review details' })).toHaveCount(0);
 });
 
 test('validates and saves the weekday plan and language shares', async ({ page }) => {
-  await useFixtures(page);
+  await useFixtures(page, {
+    decks: decksWithSettings({
+      d3: { targetLanguage: 'de' },
+      d4: { targetLanguage: 'de' },
+      d5: { targetLanguage: 'de' },
+      d7: { targetLanguage: 'en' },
+    }),
+  });
   let saved: unknown;
   await page.route(
     (url) => url.pathname === '/api/account',
@@ -30,7 +55,16 @@ test('validates and saves the weekday plan and language shares', async ({ page }
   );
   await page.goto('/settings');
   await page.getByRole('button', { name: 'Learning plan Study time by day and language' }).click();
+  await expect(
+    page.getByRole('group', { name: 'Minutes by day' }).getByRole('button').first(),
+  ).toHaveAccessibleName('Monday · 15 min');
+  await page.getByRole('button', { name: 'Add 5 minutes' }).click();
+  await expect(page.getByLabel('Monday', { exact: true })).toHaveValue('20');
   await page.getByLabel('Monday', { exact: true }).fill('22');
+  await page.getByRole('button', { name: 'Apply to Monday–Friday' }).click();
+  await page.getByRole('button', { name: 'Tuesday · 22 min' }).click();
+  await expect(page.getByLabel('Tuesday', { exact: true })).toHaveValue('22');
+  await page.getByRole('button', { name: 'Monday · 22 min' }).click();
   const carry = page.getByRole('switch', { name: 'Carry over unused minutes' });
   await carry.click();
   const mode = page.getByRole('radio', { name: 'Set shares' });
@@ -43,13 +77,15 @@ test('validates and saves the weekday plan and language shares', async ({ page }
   await expect(page.getByText('Shares must add up to 100% or less.')).toBeVisible();
   await expect(submit).toBeDisabled();
   await english.fill('25');
-  await expect(page.getByText('Shared time · 5%')).toBeVisible();
+  await expect(page.getByLabel('French (%)')).toHaveCount(0);
+  await expect(page.getByText('5.5 min', { exact: true })).toBeVisible();
+  await expect(page.getByText('Unassigned time · 5%')).toBeVisible();
   await submit.click();
   await expect
     .poll(() => saved)
     .toEqual({
       learningPlan: {
-        minutesByWeekday: [30, 22, 15, 15, 15, 15, 30],
+        minutesByWeekday: [30, 22, 22, 22, 22, 22, 30],
         allowCarryOver: false,
         languageShares: { de: 70, en: 25 },
       },

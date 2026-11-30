@@ -1,9 +1,12 @@
 # Learning plan and progress
 
-Open Learning plan from Settings. Each weekday can have its own number of minutes. Shared time is
+Open Learning plan from Settings or Progress. Select a day in the Monday-first week to edit its
+minutes. A changed value can also be applied to the other weekdays or both weekend days.
+Unused time from the preceding seven study days can add at most one base day's budget to today. Shared time is
 the default and follows the existing Study behavior, including inherited settings for an explicitly
 scoped Folder or Deck. An account can also reserve percentages of its daily minutes for individual
-learning languages. The unassigned percentage belongs to one shared pool for the remaining languages
+learning languages found on live Decks, including inherited languages. The editor shows the reserved
+minutes for the selected day. The unassigned percentage belongs to one shared pool for the remaining languages
 and Decks without a language. Shares apply to every weekday, including any unused minutes carried
 into today. A share with no work stays available to that language until the day ends.
 
@@ -30,6 +33,7 @@ Open Progress from Today. The report covers today and the last 30 study days, in
 under the account timezone and study-day cutoff. It reads one synchronized snapshot. Device-only
 answers appear after delivery. Practice uses no Reviews and contributes no time here.
 
+- The Monday-first activity calendar marks study days with at least one retained answer.
 - Minutes add up recorded answer durations. Older answers without a duration still count as answers.
 - Reviews count answers after the first answer to a Card. Cards started counts answers recorded
   while a Card was new, including after Restart learning. Undo removes its target from the measures.

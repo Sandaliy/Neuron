@@ -117,9 +117,8 @@ export function PracticeEntry({
           </p>
         </div>
       )}
-      <div className="flex flex-col gap-8">
+      <div className="flex flex-wrap gap-8 [&>button]:flex-1">
         <Button
-          full
           variant="primary"
           aria-disabled={!available || undefined}
           disabled={available && (summary.pending || !!summary.error)}

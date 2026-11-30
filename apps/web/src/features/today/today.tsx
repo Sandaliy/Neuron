@@ -21,7 +21,6 @@ import { awaitInitialPlan, confirmedInitialPlan } from '../../lib/study-plan';
 import { Button } from '../../ui/button';
 import { Card, GroupLabel } from '../../ui/card';
 import { Checkbox } from '../../ui/checkbox';
-import { Chip } from '../../ui/chip';
 import { Dialog, DialogBody } from '../../ui/dialog';
 import { Disclosure } from '../../ui/disclosure';
 import { ReviewTime } from '../../ui/review-time';
@@ -817,9 +816,6 @@ function Waiting({
                   ) : (
                     t('today.deckCounts', { due: deck.due, fresh: deck.fresh })
                   )
-                }
-                trailing={
-                  !reconciling && deck.due > 0 ? <Chip tone="due">{deck.due}</Chip> : undefined
                 }
               />
             ))}

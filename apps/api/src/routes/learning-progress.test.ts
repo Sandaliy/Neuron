@@ -86,6 +86,12 @@ describe.skipIf(!database)('learning progress over PostgreSQL and RLS', () => {
       recalled: 2,
     });
     expect(progress.today.answers).toBe(0);
+    expect(progress.days?.filter((day) => day.answers)).toEqual([
+      { date: '2026-11-02', answers: 1 },
+      { date: '2026-11-27', answers: 1 },
+      { date: '2026-11-29', answers: 1 },
+    ]);
+    expect(progress.days?.at(-1)).toEqual({ date: '2026-11-30', answers: 0 });
     expect(progress.breakdown[0]?.label).toBe('Lesson one');
     expect(progress.forecast).toHaveLength(14);
     expect(progress.recallEstimate?.cards).toBe(1);

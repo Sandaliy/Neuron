@@ -54,13 +54,18 @@ export function SettingsScreen() {
 
       {account.data ? (
         <>
+          <Group title={t('settings.study')}>
+            <RowGroup>
+              <Row
+                standalone={false}
+                title={t('plan.title')}
+                subtitle={t('plan.settingsHint')}
+                trailing={<RowChevron />}
+                onClick={() => void navigate({ to: '/settings/learning-plan' })}
+              />
+            </RowGroup>
+          </Group>
           <Appearance />
-          <Row
-            title={t('plan.title')}
-            subtitle={t('plan.settingsHint')}
-            trailing={<RowChevron />}
-            onClick={() => void navigate({ to: '/settings/learning-plan' })}
-          />
           <OfflineAccess />
           <AccountExport />
           <Security />

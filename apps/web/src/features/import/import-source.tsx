@@ -45,6 +45,7 @@ export function ImportSource({
   onFormat,
   onNoteType,
   onRead,
+  onPrompt,
 }: {
   readonly decks: readonly DeckNode[];
   readonly deck: string;
@@ -60,6 +61,7 @@ export function ImportSource({
   readonly onRaw: (value: string) => void;
   readonly onFormat: (value: ImportFormat | '') => void;
   readonly onNoteType: (value: NoteTypeName) => void;
+  readonly onPrompt: () => void;
   readonly onRead: () => void;
 }) {
   const t = useTranslate();
@@ -161,31 +163,38 @@ export function ImportSource({
   }
 
   return (
-    <div className="flex flex-col gap-20">
-      <FormField label={t('import.deck')}>
-        {(props) => <CollectionPicker {...props} tree={decks} value={deck} onChange={onDeck} />}
-      </FormField>
-      <FormField label={t('import.noteType')}>
-        {(props) => (
-          <Select
-            {...props}
-            value={noteType}
-            onChange={(event) => onNoteType(event.target.value as NoteTypeName)}
-          >
-            {NOTE_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {t(`note.type.${type}`)}
-              </option>
-            ))}
-          </Select>
-        )}
-      </FormField>
-      {/* What kind of notes, then where they come from, then the list itself. */}
+    <div className="flex flex-col gap-16">
+      <div className="grid gap-12 min-[420px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <FormField label={t('import.deck')}>
+          {(props) => <CollectionPicker {...props} tree={decks} value={deck} onChange={onDeck} />}
+        </FormField>
+        <FormField label={t('import.noteType')}>
+          {(props) => (
+            <Select
+              {...props}
+              value={noteType}
+              onChange={(event) => onNoteType(event.target.value as NoteTypeName)}
+            >
+              {NOTE_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {t(`note.type.${type}`)}
+                </option>
+              ))}
+            </Select>
+          )}
+        </FormField>
+      </div>
       <div className="flex flex-col gap-8">
-        <p id="import-mode" className="text-13 font-semibold text-secondary">
-          {t('import.mode')}
-        </p>
-        <div className="grid grid-cols-2 gap-8" role="group" aria-labelledby="import-mode">
+        <div className="flex flex-wrap items-center justify-between gap-8">
+          <p id="import-mode" className="text-13 font-semibold text-secondary">
+            {t('import.mode')}
+          </p>
+        </div>
+        <div
+          className="grid grid-cols-2 gap-8 sm:grid-cols-4"
+          role="group"
+          aria-labelledby="import-mode"
+        >
           {(['simple', 'table', 'json', 'file'] as const).map((value) => (
             <Button
               key={value}
@@ -205,39 +214,10 @@ export function ImportSource({
             </Button>
           ))}
         </div>
-        <p className="text-14 text-secondary">{t(`import.help.${mode}`)}</p>
+        {mode !== 'simple' && mode !== 'file' && (
+          <p className="text-14 text-secondary">{t(`import.help.${mode}`)}</p>
+        )}
       </div>
-      {mode === 'simple' && (
-        <div className="flex flex-col gap-12 rounded-12 border border-default p-16">
-          <FormField label={t(fieldLabelKey(leftField))}>
-            {(props) => (
-              <Input {...props} value={left} onChange={(event) => setLeft(event.target.value)} />
-            )}
-          </FormField>
-          {noteType !== 'cloze' && (
-            <FormField label={t(fieldLabelKey(rightField))}>
-              {(props) => (
-                <Input
-                  {...props}
-                  value={right}
-                  onChange={(event) => setRight(event.target.value)}
-                />
-              )}
-            </FormField>
-          )}
-          <Button
-            disabled={!left.trim() || (noteType !== 'cloze' && !right.trim())}
-            onClick={append}
-          >
-            {t('import.addRow')}
-          </Button>
-          {appendError && (
-            <p role="alert" className="text-14 text-error">
-              {t('import.appendError')}
-            </p>
-          )}
-        </div>
-      )}
       {noteType === 'cloze' && <p className="text-14 text-secondary">{t('import.clozeHelp')}</p>}
       {mode === 'file' && (
         <FormField
@@ -279,20 +259,56 @@ export function ImportSource({
           )}
         </FormField>
       )}
-      <FormField label={t('import.paste')}>
-        {(props) => (
-          <TextArea
-            {...props}
-            value={raw}
-            rows={6}
-            spellCheck={false}
-            onChange={(event) => {
-              onRaw(event.target.value);
-              onFormat(mode === 'json' ? 'json' : '');
-            }}
-          />
-        )}
-      </FormField>
+      <div className="flex flex-col gap-4">
+        <Button className="self-end" onClick={onPrompt}>
+          {t('import.copyPrompt')}
+        </Button>
+        <FormField label={t('import.paste')}>
+          {(props) => (
+            <TextArea
+              {...props}
+              value={raw}
+              rows={6}
+              spellCheck={false}
+              onChange={(event) => {
+                onRaw(event.target.value);
+                onFormat(mode === 'json' ? 'json' : '');
+              }}
+            />
+          )}
+        </FormField>
+      </div>
+      {mode === 'simple' && (
+        <div className="flex flex-col gap-12 rounded-12 border border-default p-16">
+          <FormField label={t(fieldLabelKey(leftField))}>
+            {(props) => (
+              <Input {...props} value={left} onChange={(event) => setLeft(event.target.value)} />
+            )}
+          </FormField>
+          {noteType !== 'cloze' && (
+            <FormField label={t(fieldLabelKey(rightField))}>
+              {(props) => (
+                <Input
+                  {...props}
+                  value={right}
+                  onChange={(event) => setRight(event.target.value)}
+                />
+              )}
+            </FormField>
+          )}
+          <Button
+            disabled={!left.trim() || (noteType !== 'cloze' && !right.trim())}
+            onClick={append}
+          >
+            {t('import.addRow')}
+          </Button>
+          {appendError && (
+            <p role="alert" className="text-14 text-error">
+              {t('import.appendError')}
+            </p>
+          )}
+        </div>
+      )}
       <Disclosure
         title={t('import.example')}
         open={exampleOpen}

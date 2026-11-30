@@ -176,6 +176,10 @@ export function learningProgress({
     if (card.scheduling.state !== 'new') stats.startedCards++;
   }
   const activity = blank();
+  const days = Array.from({ length: ACTIVITY_DAYS }, (_, index) => ({
+    date: calendarDate(firstDay + index),
+    answers: 0,
+  }));
   const todayActivity = blank();
   const overdue = new Set(overdueCards(work, config, now).map((card) => card.id));
   const inStudy = new Set(work.map((card) => card.id));
@@ -183,6 +187,7 @@ export function learningProgress({
   for (const log of logs) {
     const day = dayIndexOf(log.reviewedAt, scheduler);
     if (day < firstDay || day > today) continue;
+    days[day - firstDay]!.answers++;
     record(activity, log);
     record(bucket(log).activity, log);
     if (day === today) {
@@ -267,6 +272,7 @@ export function learningProgress({
     revision: account.currentRev,
     since: calendarDate(firstDay),
     through: calendarDate(today),
+    days,
     today: todayActivity,
     activity,
     breakdown: ordered.slice(offset, offset + GROUP_PAGE),

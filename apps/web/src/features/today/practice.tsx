@@ -557,37 +557,38 @@ function PersistentPractice({
         </Card>
       ) : !run || configuring ? (
         <>
-          <h2 className="text-20 text-primary">{t('practice.settings')}</h2>
-          <p className="text-14 text-secondary">{t('practice.modeHint')}</p>
-          <label className="flex flex-col gap-8 text-14">
-            {t('practice.response')}
-            <Select
-              value={response}
-              onChange={(event) => {
-                const mode = event.target.value as PracticeResponse;
-                setResponse(mode);
-                if (
-                  !run &&
-                  mode === 'typing' &&
-                  fields.includes('term') &&
-                  fields.includes('translation')
-                ) {
-                  setFront('translation');
-                  setBack('term');
-                }
-                if (!run && mode === 'listening' && fields.includes('term')) {
-                  setFront('term');
-                  setBack(fields.includes('translation') ? 'translation' : back);
-                }
-              }}
-            >
-              {(['reveal', 'typing', 'listening'] as const).map((mode) => (
-                <option key={mode} value={mode}>
-                  {t(`practice.mode.${mode}`)}
-                </option>
-              ))}
-            </Select>
-          </label>
+          <div className="flex flex-col gap-12">
+            <h2 className="text-20 text-primary">{t('practice.settings')}</h2>
+            <label className="flex flex-col gap-8 text-14">
+              {t('practice.response')}
+              <Select
+                value={response}
+                onChange={(event) => {
+                  const mode = event.target.value as PracticeResponse;
+                  setResponse(mode);
+                  if (
+                    !run &&
+                    mode === 'typing' &&
+                    fields.includes('term') &&
+                    fields.includes('translation')
+                  ) {
+                    setFront('translation');
+                    setBack('term');
+                  }
+                  if (!run && mode === 'listening' && fields.includes('term')) {
+                    setFront('term');
+                    setBack(fields.includes('translation') ? 'translation' : back);
+                  }
+                }}
+              >
+                {(['reveal', 'typing', 'listening'] as const).map((mode) => (
+                  <option key={mode} value={mode}>
+                    {t(`practice.mode.${mode}`)}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          </div>
           {response !== 'reveal' && !issue && (
             <p className="text-13 text-secondary">{t(`practice.${response}Hint`)}</p>
           )}
@@ -610,9 +611,11 @@ function PersistentPractice({
               />
             ))}
           </div>
-          <p className="text-13 text-secondary">
-            {t('practice.pool', { count: eligible.length, total: notes.length })}
-          </p>
+          {notes.length > 0 && (
+            <p className="text-14 text-secondary">
+              {t('practice.pool', { count: eligible.length, total: notes.length })}
+            </p>
+          )}
           {issue && (
             <div role="status" className="flex flex-col gap-8 text-13 text-secondary">
               <p id={issueId}>{t(issue)}</p>

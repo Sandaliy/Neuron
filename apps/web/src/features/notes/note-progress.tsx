@@ -20,7 +20,7 @@ export function NoteProgressSummary({ counts }: { readonly counts: CardStateCoun
         : counts.learning + counts.relearning > 0
           ? 'cardState.learning'
           : counts.review > 0
-            ? 'cardState.review'
+            ? 'notes.inReview'
             : 'cardState.new';
   const description = values.length
     ? values.map(({ state, count }) => t(`notes.progress.${state}`, { count })).join(', ')

@@ -346,7 +346,7 @@ test('empty Practice setup explains how to add eligible content', async ({ page 
   );
   await page.goto(`/notes?deckId=${deck.id}`);
   await page.getByRole('button', { name: 'Start practice', exact: true }).click();
-  await expect(page.getByRole('status')).toHaveText('Add Notes to this Deck to start Practice.');
+  await expect(page.getByRole('status')).toHaveText('Add the first note to practice this deck.');
   await expect(page.getByRole('button', { name: 'Start practice', exact: true })).toBeDisabled();
 });
 
