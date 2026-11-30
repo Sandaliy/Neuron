@@ -64,6 +64,34 @@ const notes = manyNotes(8).map((note, index) => ({
   status: index === 6 ? 'known' : index === 7 ? 'suspended' : 'active',
 }));
 
+test('creation waits for the Folder opened by a direct link', async ({ page }) => {
+  await installPreferences(page, { theme: 'dark', locale: 'en' });
+  const parent = { ...folder, settings: { targetLanguage: 'de', nativeLanguage: 'ru' } };
+  await installFixtures(page, { decks: [parent] });
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/decks', async (route) => {
+    await held;
+    return route.fulfill({ json: { decks: [parent] } });
+  });
+  try {
+    await page.goto('/library?folderId=folder');
+    await expect(page.getByRole('button', { name: 'New deck', exact: true })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'New folder', exact: true })).toBeDisabled();
+  } finally {
+    release();
+  }
+
+  await expect(page.getByRole('heading', { name: parent.name, exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New folder', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'New deck', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'New deck' });
+  await expect(dialog.getByLabel('Language being learned', { exact: true })).toHaveValue('de');
+  await expect(dialog.getByLabel('Translation language', { exact: true })).toHaveValue('ru');
+});
+
 for (const theme of ['light', 'dark'] as const) {
   test(`hierarchy, destinations and truthful progress in ${theme}`, async ({ page }, info) => {
     await installPreferences(page, { theme, locale: 'en' });

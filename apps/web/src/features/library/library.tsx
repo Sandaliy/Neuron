@@ -104,6 +104,7 @@ export function LibraryScreen() {
     : (decks.data ?? []);
   const { folderId } = useSearch({ from: '/app/library' });
   const folder = folderId ? findDeck(tree, folderId) : undefined;
+  const canCreateHere = !folderId || folder?.kind === 'folder';
   const head = useCollectionHead(tree, folder?.id ?? '');
   const visible = folder?.kind === 'folder' ? folder.children : tree;
   function showDialog(next: DialogState) {
@@ -155,6 +156,7 @@ export function LibraryScreen() {
               <ServerControls available={capability.server || capability.localCollection}>
                 <Button
                   variant="quiet"
+                  disabled={!canCreateHere}
                   onClick={() =>
                     showDialog({
                       kind: 'create',
@@ -170,6 +172,7 @@ export function LibraryScreen() {
                 <Button
                   variant="primary"
                   className="px-12"
+                  disabled={!canCreateHere}
                   onClick={() =>
                     showDialog({
                       kind: 'create',
