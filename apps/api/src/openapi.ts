@@ -17,6 +17,10 @@ import {
   createPresetSchema,
   dailyStudySessionRequestSchema,
   dailyStudySessionSchema,
+  cardHistorySchema,
+  cardHistoryQuerySchema,
+  progressSchema,
+  progressQuerySchema,
   deletedDeckListSchema,
   deletedDeckSchema,
   deletedNoteListSchema,
@@ -109,6 +113,8 @@ const registry: Record<string, z.ZodType> = {
   CreatePreset: createPresetSchema,
   DailyStudySessionRequest: dailyStudySessionRequestSchema,
   DailyStudySession: dailyStudySessionSchema,
+  StudyProgress: progressSchema,
+  CardHistory: cardHistorySchema,
   UpdatePreset: updatePresetSchema,
   CreateImport: createImportSchema,
   SubmitReview: submitReviewSchema,
@@ -545,6 +551,21 @@ export function openApiDocument(baseUrl: string) {
           summary: 'Build a time-based Daily Study session without changing the daily plan',
           requestBody: body('DailyStudySessionRequest'),
           responses: { 200: answer('The session plan', 'DailyStudySession'), ...commonErrors },
+        },
+      },
+      '/study/progress': {
+        get: {
+          summary: 'Measure study activity and forecast the account workload',
+          parameters: queryParameters(progressQuerySchema),
+          responses: { 200: answer('Progress and workload', 'StudyProgress'), ...commonErrors },
+        },
+      },
+      '/study/history/{id}': {
+        parameters: [idParameter],
+        get: {
+          summary: 'Read one Card’s recent answers, restarts and Undo events',
+          parameters: queryParameters(cardHistoryQuerySchema),
+          responses: { 200: answer('Card history', 'CardHistory'), ...commonErrors },
         },
       },
       '/presets/{id}': {

@@ -3,12 +3,14 @@ import { Hono } from 'hono';
 import type { WorkloadCard } from '@neuron/core';
 import {
   createImportSchema,
+  cardHistoryQuerySchema,
   createPresetSchema,
   dailyStudySessionRequestSchema,
   idParamSchema,
   importChunkSchema,
   resolveDeckSettings,
   planDailyStudy,
+  progressQuerySchema,
   studyDecks,
   updatePresetSchema,
 } from '@neuron/shared';
@@ -17,13 +19,14 @@ import type { DeckSettings } from '@neuron/shared';
 import { repositoriesOf } from '../context.js';
 import { toSchedulingState } from '../db/repositories/index.js';
 import { ApiError } from '../errors.js';
+import { learningProgress } from '../learning-progress.js';
 import {
   serialiseCard,
   serialiseImportBatch,
   serialisePreset,
   serialiseNote,
 } from '../serialise.js';
-import { readBody, readParams } from '../validation.js';
+import { readBody, readParams, readQuery } from '../validation.js';
 
 import { parseFields } from './notes.js';
 
@@ -32,6 +35,60 @@ import type { RequestBindings } from '../context.js';
 /** Builds a Daily Study plan without persisting a session or changing settings. */
 export function dailyStudyRoutes(): Hono<RequestBindings> {
   const routes = new Hono<RequestBindings>();
+
+  routes.get('/progress', async (context) => {
+    const query = readQuery(context, progressQuerySchema);
+    const now = new Date();
+    const snapshot = await repositoriesOf(context).transaction(
+      async (repositories) => {
+        const [account, collections, cards, notes, typeNames, logs] = await Promise.all([
+          repositories.account.read(),
+          repositories.decks.list(),
+          repositories.cards.forSession({}),
+          repositories.notes.progressMetadata(),
+          repositories.noteTypes.namesById(),
+          repositories.reviews.workload(true),
+        ]);
+        return { account, collections, cards, notes, typeNames, logs };
+      },
+      { snapshot: true },
+    );
+    return context.json(learningProgress({ ...snapshot, ...query, now }));
+  });
+
+  routes.get('/history/:id', async (context) => {
+    const { id } = readParams(context, idParamSchema);
+    const { offset } = readQuery(context, cardHistoryQuerySchema);
+    const pageSize = 30;
+    const result = await repositoriesOf(context).transaction(
+      async (repositories) => {
+        const card = await repositories.cards.byId(id);
+        if (!card || !(await repositories.notes.byId(card.noteId))) throw new ApiError('not_found');
+        const events = await repositories.reviews.recentEvents(id, offset, pageSize + 1);
+        return {
+          card: serialiseCard(card),
+          history: events.slice(0, pageSize).map((event) => ({
+            id: event.id,
+            at: event.reviewedAt.toISOString(),
+            kind: event.resetsLearning
+              ? 'restart'
+              : event.cancelsReviewId
+                ? 'undo'
+                : event.undone
+                  ? 'undone'
+                  : 'answer',
+            rating: event.rating,
+            stateBefore: event.stateBefore,
+            dueAfter: event.placedDue.toISOString(),
+            durationMs: event.durationMs,
+          })),
+          hasMore: events.length > pageSize,
+        };
+      },
+      { snapshot: true },
+    );
+    return context.json(result);
+  });
 
   routes.post('/session', async (context) => {
     const body = await readBody(context, dailyStudySessionRequestSchema);
@@ -79,18 +136,28 @@ export function dailyStudyRoutes(): Hono<RequestBindings> {
               .map((deck) => deck.id),
         ),
       ].sort();
+      const workloadDeckIds = account.settings.languageShares
+        ? [
+            ...new Set([
+              ...scopeDeckIds,
+              ...liveDecks
+                .filter((deck) => deck.settings?.dailyStudyIncluded !== false)
+                .map((deck) => deck.id),
+            ]),
+          ].sort()
+        : scopeDeckIds;
       // Directions existing Notes already qualify for open before planning
       // reads, so the plan, its forecast and its revision include them.
-      const opened = await repositories.cards.sweepProgression(scopeDeckIds, now);
+      const opened = await repositories.cards.sweepProgression(workloadDeckIds, now);
       const planningRevision =
         opened.length > 0 ? (await repositories.account.read()).currentRev : account.currentRev;
-      const inScope = new Set(scopeDeckIds);
+      const inScope = new Set(workloadDeckIds);
       const rankedDeckIds = liveDecks
         .filter((deck) => inScope.has(deck.id) && deck.waveOrder === 'rank')
         .map((deck) => deck.id);
       const [rows, waveNotes] = await Promise.all([
-        repositories.cards.forSession({ deckIds: scopeDeckIds }),
-        repositories.notes.waveMetadata(scopeDeckIds, rankedDeckIds),
+        repositories.cards.forSession({ deckIds: workloadDeckIds }),
+        repositories.notes.waveMetadata(workloadDeckIds, rankedDeckIds),
       ]);
       const cards: WorkloadCard[] = rows.map((row) => ({
         id: row.id,
@@ -102,6 +169,7 @@ export function dailyStudyRoutes(): Hono<RequestBindings> {
       const readAt = performance.now();
       const session = planDailyStudy({
         account,
+        languageShares: account.settings.languageShares,
         collections,
         scopeDeckIds,
         settings,

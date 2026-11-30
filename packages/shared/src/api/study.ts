@@ -67,6 +67,7 @@ export const dailyStudySessionSchema = z.object({
   targetLanguage: languageCodeSchema.nullable().default(null),
   languages: z.array(languageCodeSchema.nullable()).default([]),
   aggregateReady: z.number().int().min(0).default(0),
+  allocation: z.object({ remainingMinutes: z.number().min(0) }).optional(),
   scopeDeckIds: z.array(z.string()).default([]),
   deckSummaries: z
     .array(

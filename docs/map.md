@@ -65,6 +65,8 @@ Zod schemas and types used by both sides of the wire.
 | `src/note-fields.ts`           | Conditional editor sections and field access for all three note types                        |
 | `src/content-quality.ts`       | Vocabulary context checks, search text and inspection wire schemas                           |
 | `src/study-planner.ts`         | Shared deterministic Daily Study planning over core workload/FSRS inputs                     |
+| `src/learning-plan.ts`         | Account plan settings and validation                                                         |
+| `src/allocated-study.ts`       | Deterministic admission across language shares                                               |
 | `src/card-plan.ts`             | The one note-to-card planner used by creation, import, preview and reconciliation            |
 | `src/triage.ts`                | Triage choices over Note status, card faces, sweep order and next position, wire schemas     |
 | `src/learning-waves.ts`        | Waves of 50 Notes per Deck, Unsure first inside a wave, as admission ranks and summaries     |
@@ -158,10 +160,12 @@ middleware put on the request, and answers only in the shape `src/errors.ts` dec
 | `decks.ts`   | The tree with its counts, create, rename, settings, move, reorder, soft delete, restore                            |
 | `notes.ts`   | Browse with filters and a cursor, create (also `offline-create`), edit, move, bulk status, triage, delete, restore |
 | `cards.ts`   | What is due, suspend, unsuspend, reset, and opening a direction under `/notes/:id/cards`                           |
-| `study.ts`   | Daily Study session construction, presets, and imports that can be taken back whole                                |
+| `study.ts`   | Daily Study, progress, Card history, presets and imports                                                           |
 | `reviews.ts` | Answers, batches and append-only recent Undo. Recomputes rather than believing the client                          |
 | `sync.ts`    | `GET /sync` by revision, `POST /sync` as one transaction                                                           |
 | `account.ts` | Who is signed in, preferences, and leaving                                                                         |
+
+`src/learning-progress.ts` derives activity, grouped progress, workload and recall from a read-only snapshot.
 
 ### Schema (`src/db/schema/`)
 
@@ -280,6 +284,7 @@ the api anywhere in browser code would cost the session cookie.
 | `library/collection-picker.tsx`                 | Hierarchy-aware deck destination picker                                                           |
 | `library/collection-path.tsx`                   | `CollectionBack` (Back to the parent) and `CollectionLocation` (the path line under a title)      |
 | `today/today.tsx`                               | What is due, what is new, and the estimate that says "about"                                      |
+| `progress/`                                     | Progress and workload report, Personal Learning Plan settings, and history in the Note editor     |
 | `today/study.tsx`                               | Local Daily Study reveal/advance, interval previews, verified answers, Undo, and completion       |
 | `today/practice.tsx`                            | Schedule-free configurable field practice with repeated learning rounds                           |
 | `notes/note-list.tsx`                           | Virtualized note browse, search, filters, sorts and selection                                     |

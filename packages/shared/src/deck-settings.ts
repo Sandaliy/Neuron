@@ -197,7 +197,7 @@ export function resolveDeckSettings(
     // Only keys that are actually present override. An explicit undefined in a
     // parsed object would otherwise wipe out a value set further up.
     for (const [key, value] of Object.entries(settings)) {
-      if (value !== undefined && key !== 'dailyStudyIncluded') {
+      if (value !== undefined && key !== 'dailyStudyIncluded' && key !== 'languageShares') {
         resolved = { ...resolved, [key]: value };
       }
     }
@@ -209,6 +209,7 @@ export function resolveDeckSettings(
 /** Resolve the nearest configured learning language for each live collection. */
 export function targetLanguagesByDeck(
   decks: readonly { id: string; parentId: string | null; settings: DeckSettings | null }[],
+  fallback?: LanguageCode,
 ): ReadonlyMap<string, LanguageCode | undefined> {
   const children = new Map<string | null, (typeof decks)[number][]>();
   for (const deck of decks) {
@@ -224,6 +225,6 @@ export function targetLanguagesByDeck(
       visit(deck.id, language);
     }
   }
-  visit(null);
+  visit(null, fallback);
   return languages;
 }

@@ -43,6 +43,7 @@ import type { ReactNode } from 'react';
  */
 export function SettingsScreen() {
   const t = useTranslate();
+  const navigate = useNavigate();
   const account = useAccount();
 
   return (
@@ -54,6 +55,12 @@ export function SettingsScreen() {
       {account.data ? (
         <>
           <Appearance />
+          <Row
+            title={t('plan.title')}
+            subtitle={t('plan.settingsHint')}
+            trailing={<RowChevron />}
+            onClick={() => void navigate({ to: '/settings/learning-plan' })}
+          />
           <OfflineAccess />
           <AccountExport />
           <Security />

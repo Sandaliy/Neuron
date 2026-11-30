@@ -30,6 +30,7 @@ import { TypedResponse } from '../../ui/typed-response';
 import { CollectionLocation } from '../library/collection-path';
 import { LearningWaveCard } from '../notes/learning-wave';
 import { TriageCard, TriageDone, TriageEntryCard, TriageRow } from '../notes/triage';
+import { Workload } from '../progress/progress';
 
 import type { GlassLevel } from '../../preferences/glass';
 import type { ReactNode } from 'react';
@@ -145,6 +146,33 @@ export function GalleryScreen() {
             className="flex flex-col gap-12 bg-canvas p-20 text-primary"
           >
             <WaveSpecimen />
+          </div>
+        ))}
+      </section>
+      <section
+        data-workload-specimen=""
+        className="mx-auto flex max-w-[720px] flex-col gap-20 p-20"
+      >
+        <GroupLabel>Workload</GroupLabel>
+        {(['dark', 'light'] as const).map((theme) => (
+          <div key={theme} data-theme={theme} className="bg-canvas p-20 text-primary">
+            <Workload
+              data={{
+                forecast: [18, 12, 7, 6, 8, 11, 9].map((minutes, index) => ({
+                  date: `2026-12-0${index + 1}`,
+                  minutes,
+                  plannedMinutes: 15,
+                })),
+                backlog: {
+                  active: true,
+                  overdueCards: 32,
+                  clearedToday: 8,
+                  minutes: 8,
+                  clearBy: '2026-12-03',
+                },
+                recallEstimate: { date: '2026-12-08', cards: 241, probability: 0.86 },
+              }}
+            />
           </div>
         ))}
       </section>

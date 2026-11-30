@@ -7,6 +7,11 @@ file named after the change.
 
 ## By product area
 
+`personal-learning-plan.spec.ts` covers saving the weekday plan and language shares, workload
+display, changing the report grouping, and Card history. The read-only snapshot, cancellation and
+account isolation checks live in `apps/api/src/routes/learning-progress.test.ts`. Allocated online
+and downloaded planning parity is covered in `apps/api/src/routes/offline-study-parity.test.ts`.
+
 `content-quality.spec.ts` covers the read-only vocabulary inspector: four explicit checks, overlapping
 counts over 6,500 mixed Notes, search/Deck filters, bounded pages, continuous typing, keyboard/editor
 return, corrections leaving a category, long mobile text, complete/incomplete downloads, saved edits,

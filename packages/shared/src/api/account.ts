@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { deckSettingsSchema } from '../deck-settings.js';
+import { learningPlanSchema } from '../learning-plan.js';
 import { dayCutoffHourSchema, localeSchema, themeSchema, timeZoneSchema } from '../preferences.js';
 
 /**
@@ -18,6 +19,7 @@ export const meSchema = z.object({
   dayCutoffHour: z.number().int(),
   plan: z.string(),
   settings: deckSettingsSchema,
+  languageShares: learningPlanSchema.shape.languageShares.optional(),
   /**
    * Whether the second factor is on.
    *
@@ -38,6 +40,7 @@ export const updatePreferencesSchema = z
     dayCutoffHour: dayCutoffHourSchema.optional(),
     /** The root of the settings chain every deck inherits from. */
     settings: deckSettingsSchema.optional(),
+    learningPlan: learningPlanSchema.optional(),
   })
   .refine((value) => Object.keys(value).length > 0, 'needs something to change');
 

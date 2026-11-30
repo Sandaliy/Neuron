@@ -10,7 +10,6 @@ import {
   createOfflineDeckResultSchema,
   createOfflineNoteResultSchema,
   clozeGaps,
-  deckSettingsSchema,
   editOfflineNoteResultSchema,
   isPracticeRunConsistent,
   noteTypeSchema,
@@ -18,6 +17,7 @@ import {
   possibleCards,
   practiceRunSchema,
   renameDeckResultSchema,
+  storedAccountSettingsSchema,
   timeZoneSchema,
 } from '@neuron/shared';
 
@@ -71,7 +71,7 @@ export async function verifyDeep(
     'select timezone, day_cutoff_hour as cutoff, settings from "user" where id=$1',
     [options.userId],
   );
-  const settings = deckSettingsSchema.safeParse(account?.settings);
+  const settings = storedAccountSettingsSchema.safeParse(account?.settings);
   const timezone = timeZoneSchema.safeParse(account?.timezone);
   if (!settings.success || !timezone.success || !account) {
     finding(

@@ -12,11 +12,13 @@ import {
 } from '@neuron/core';
 import type { WorkloadCard, WorkloadReview } from '@neuron/core';
 
+import { planAllocatedStudy, planningLanguages } from './allocated-study.js';
 import { resolveDeckSettings } from './deck-settings.js';
 import { learningWaves } from './learning-waves.js';
 
 import type { DailyStudySessionRequest } from './api/study.js';
 import type { DeckSettings, ResolvedDeckSettings } from './deck-settings.js';
+import type { LearningPlan } from './learning-plan.js';
 import type { WaveNoteMetadata, WaveOrder } from './learning-waves.js';
 
 export interface PlanningDeck {
@@ -30,6 +32,7 @@ export interface PlanningDeck {
 /** One deterministic planning pipeline for authenticated and downloaded collections. */
 export function planDailyStudy(input: {
   readonly account: { id: string; settings: DeckSettings; timezone: string; dayCutoffHour: number };
+  readonly languageShares?: LearningPlan['languageShares'] | undefined;
   readonly collections: readonly PlanningDeck[];
   readonly scopeDeckIds: string[];
   readonly explicitScope: boolean;
@@ -49,45 +52,31 @@ export function planDailyStudy(input: {
   );
   const waves = learningWaves(input.cards, input.waveNotes, rankedDecks);
   const cards = waves.cards;
-  const byDeck = new Map(collections.map((deck) => [deck.id, deck]));
   const scope = input.explicitScope ? scopeDeckIds : undefined;
   const selected = new Set(scopeDeckIds);
+  const planSettings = input.languageShares ? resolveDeckSettings([account.settings]) : settings;
   const scheduler = createSchedulerConfig({
     timezone: account.timezone,
     dayCutoffHour: account.dayCutoffHour,
-    desiredRetention: settings.targetRetention,
+    desiredRetention: planSettings.targetRetention,
   });
   const budget = createBudget({
-    minutesByWeekday: settings.budgetMinutes,
-    allowCarryOver: settings.allowCarryOver,
+    minutesByWeekday: planSettings.budgetMinutes,
+    allowCarryOver: planSettings.allowCarryOver,
   });
   const config = createWorkloadConfig({
     scheduler,
     budget,
-    maximumNewCardsPerDay: settings.maximumNewCardsPerDay,
+    maximumNewCardsPerDay: planSettings.maximumNewCardsPerDay,
   });
-  const languageByDeck = new Map(
-    scopeDeckIds.map((id) => {
-      const chain: DeckSettings[] = [];
-      let deck = byDeck.get(id);
-      const seen = new Set<string>();
-      while (deck && !seen.has(deck.id)) {
-        seen.add(deck.id);
-        chain.unshift((deck.settings ?? {}) as DeckSettings);
-        deck = byDeck.get(deck.parentId!);
-      }
-      return [
-        id,
-        resolveDeckSettings([account.settings, ...chain]).targetLanguage ?? null,
-      ] as const;
-    }),
-  );
-  const languages = [...new Set(languageByDeck.values())].sort((a, b) =>
+  const languageByDeck = planningLanguages(collections, account.settings.targetLanguage);
+  const languageOf = (id: string) => languageByDeck.get(id) ?? null;
+  const languages = [...new Set(scopeDeckIds.map(languageOf))].sort((a, b) =>
     (a ?? '').localeCompare(b ?? ''),
   );
   const targetLanguage =
     body.targetLanguage === undefined ? (languages[0] ?? null) : body.targetLanguage;
-  const sessionDeckIds = scopeDeckIds.filter((id) => languageByDeck.get(id) === targetLanguage);
+  const sessionDeckIds = scopeDeckIds.filter((id) => languageOf(id) === targetLanguage);
   const supported = cards.filter(
     (card) =>
       sessionDeckIds.includes(card.deckId!) &&
@@ -107,31 +96,60 @@ export function planDailyStudy(input: {
       )
       .map((card) => nextAt(card).toISOString())
       .sort()[0] ?? null;
-  // Language and skill never own a copy of the account's automatic allowance.
-  // Explicit temporary Deck scope retains its existing workload universe.
-  const load = forecast({ cards, config, now, logs });
-  const sharedRequest = {
-    budget,
-    config,
-    now,
-    logs,
-    answers,
-    load,
-    ...(body.minutes === undefined ? {} : { oneOffMinutes: body.minutes }),
-    newCardMode: body.newCards,
-  };
   const seed = sessionSeed(account.id, scopeDeckIds.join(','), dayIndexOf(now, scheduler));
-  const aggregate = buildSession({ ...sharedRequest, cards, rng: createSeededRandom(seed) });
-  const session = buildSession({
-    ...sharedRequest,
-    cards: supported,
-    backlog: aggregate.backlog,
-    automaticNewCardLimit: aggregate.newCount,
-    rng: createSeededRandom(seed),
-  });
+  const allocated = input.languageShares
+    ? planAllocatedStudy({
+        cards,
+        supported,
+        logs: allLogs,
+        config,
+        now,
+        body,
+        seed: sessionSeed(
+          account.id,
+          [...new Set(cards.map((card) => card.deckId))].sort().join(','),
+          dayIndexOf(now, scheduler),
+        ),
+        shares: input.languageShares,
+        targetLanguage,
+        languages: languageByDeck,
+      })
+    : undefined;
+  const { aggregate, session } = allocated ?? sharedPlan();
 
+  function sharedPlan() {
+    const load = forecast({ cards, config, now, logs, horizonDays: config.throttleWindowDays });
+    const request = {
+      budget,
+      config,
+      now,
+      logs,
+      answers,
+      load,
+      ...(body.minutes === undefined ? {} : { oneOffMinutes: body.minutes }),
+      newCardMode: body.newCards,
+    };
+    const aggregate = buildSession({ ...request, cards, rng: createSeededRandom(seed) });
+    const session = buildSession({
+      ...request,
+      cards: supported,
+      backlog: aggregate.backlog,
+      automaticNewCardLimit: aggregate.newCount,
+      rng: createSeededRandom(seed),
+    });
+    return { aggregate, session };
+  }
+
+  const aggregateByDeck = new Map<string, WorkloadCard[]>();
+  for (const card of aggregate.cards) {
+    if (!card.deckId || card.scheduling.state !== 'new') continue;
+    const starting = aggregateByDeck.get(card.deckId);
+    if (starting) starting.push(card);
+    else aggregateByDeck.set(card.deckId, [card]);
+  }
   return {
     ...session,
+    ...(allocated ? { allocation: allocated.allocation } : {}),
     scopeDeckIds: sessionDeckIds,
     targetLanguage,
     languages,
@@ -147,19 +165,19 @@ export function planDailyStudy(input: {
     }),
     // Today's share comes from the plan over every language, which is where the
     // account's one automatic allowance is divided between Decks.
-    waves: waves.decks.map((wave) => {
-      const starting = aggregate.cards.filter(
-        (card) => card.deckId === wave.deckId && card.scheduling.state === 'new',
-      );
-      return {
-        ...wave,
-        // New Notes only: a started Note's next direction is not wave progress.
-        today: new Set(
-          starting.filter((card) => !waves.started.has(card.noteId)).map((card) => card.noteId),
-        ).size,
-        directionsToday: starting.filter((card) => waves.started.has(card.noteId)).length,
-      };
-    }),
+    waves: waves.decks
+      .filter((wave) => selected.has(wave.deckId))
+      .map((wave) => {
+        const starting = aggregateByDeck.get(wave.deckId) ?? [];
+        return {
+          ...wave,
+          // New Notes only: a started Note's next direction is not wave progress.
+          today: new Set(
+            starting.filter((card) => !waves.started.has(card.noteId)).map((card) => card.noteId),
+          ).size,
+          directionsToday: starting.filter((card) => waves.started.has(card.noteId)).length,
+        };
+      }),
     availableCount: supported.filter(available).length,
     nextDue: future(supported),
   };

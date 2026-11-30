@@ -87,6 +87,13 @@ describe.skipIf(!database)('Database Integrity Doctor on real PostgreSQL', () =>
   it('accepts a healthy multiple-account collection and emits no private values or identifiers by default', async () => {
     const a = await fixture();
     const b = await fixture();
+    await a.repo.account.updatePreferences({
+      learningPlan: {
+        minutesByWeekday: [30, 15, 15, 15, 15, 15, 30],
+        allowCarryOver: true,
+        languageShares: { de: 60, en: 25 },
+      },
+    });
     await owner.query('update cards set deck_id=$1 where id=$2', [a.deck.id, b.card.id]);
     const result = await run(a, { deep: true, pageSize: 1 });
     expect(result.status).toBe('complete');

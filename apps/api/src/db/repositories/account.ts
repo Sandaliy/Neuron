@@ -1,6 +1,6 @@
 import { and, eq, isNull } from 'drizzle-orm';
 
-import type { DeckSettings, Locale, Theme } from '@neuron/shared';
+import type { DeckSettings, LearningPlan, Locale, Theme } from '@neuron/shared';
 
 import { cards, decks, importBatches, notes, studyPresets, user } from '../schema/index.js';
 
@@ -25,7 +25,7 @@ export interface AccountRow {
   readonly timezone: string;
   readonly dayCutoffHour: number;
   readonly plan: string;
-  readonly settings: DeckSettings;
+  readonly settings: typeof user.$inferSelect.settings;
   readonly currentRev: number;
 }
 
@@ -35,6 +35,7 @@ export interface UpdatePreferences {
   readonly timezone?: string;
   readonly dayCutoffHour?: number;
   readonly settings?: DeckSettings;
+  readonly learningPlan?: LearningPlan;
 }
 
 export interface AccountRepository {
@@ -88,6 +89,25 @@ export function accountRepository(userId: string, run: Runner): AccountRepositor
         // particular decides what "today" means, and a phone that missed it
         // would count a session against the wrong day.
         const rev = await nextRev(tx, userId);
+        let settings: AccountRow['settings'] | undefined;
+        if (input.settings !== undefined || input.learningPlan) {
+          const [current] = await tx
+            .select({ settings: user.settings })
+            .from(user)
+            .where(eq(user.id, userId));
+          if (!current) throw new Error(`no user row for ${userId}`);
+          const { languageShares, ...inherited } = current.settings;
+          settings = input.settings ?? inherited;
+          const shares = input.learningPlan ? input.learningPlan.languageShares : languageShares;
+          if (input.learningPlan) {
+            settings = {
+              ...settings,
+              budgetMinutes: input.learningPlan.minutesByWeekday,
+              allowCarryOver: input.learningPlan.allowCarryOver,
+            };
+          }
+          if (shares) settings = { ...settings, languageShares: shares };
+        }
 
         const [row] = await tx
           .update(user)
@@ -96,7 +116,7 @@ export function accountRepository(userId: string, run: Runner): AccountRepositor
             ...(input.theme === undefined ? {} : { theme: input.theme }),
             ...(input.timezone === undefined ? {} : { timezone: input.timezone }),
             ...(input.dayCutoffHour === undefined ? {} : { dayCutoffHour: input.dayCutoffHour }),
-            ...(input.settings === undefined ? {} : { settings: input.settings }),
+            ...(settings === undefined ? {} : { settings }),
             updatedAt: new Date(),
           })
           .where(eq(user.id, userId))
