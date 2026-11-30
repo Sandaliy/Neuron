@@ -4,7 +4,7 @@ Where the project stands now, short enough to read at the start of every session
 and in the domain documents; this file says what is true today and what is next. Rewrite a section when
 it stops being true instead of appending to it.
 
-Last updated: 2026-11-30 (learning plan and progress release candidate, based on `8ebcb68`).
+Last updated: 2026-12-01 (learning experience, PR #110).
 
 ## Release
 
@@ -137,10 +137,10 @@ and the preview pattern, so both addresses sign in. An installed iPhone app belo
 was installed from: its downloads and unsent offline work stay there, so the owner moves once nothing
 is waiting in Settings > Offline & sync. No redirect from the old address until then.
 
-Settings has simpler Offline & sync and Export copy (#104). Import (#105) groups source controls,
-summarizes the duplicate check, explains paused progress, and gives Undo its own place. The Import
-header groups draft controls, shows the destination directly and puts prompt copying in the actions
-menu. Check Import, registration keyboard behavior and two-factor setup on the installed iPhone.
+Import groups source and draft controls, summarizes the duplicate check and gives Undo its own
+place. PR #110 puts Copy the prompt beside the word list and gives Settings a direct app update
+check. It also simplifies Practice setup, vocabulary lists, export and offline status.
+Check Import, registration keyboard behavior and two-factor setup on the installed iPhone.
 Collection and account refinements are on `main` (#106), and creation waits for the requested Folder
 so New deck can prefill its languages from the right parent (#107).
 Deck languages (#103) meets the prerequisite for additional
@@ -177,10 +177,10 @@ dropping checks; see "The five-minute CI budget" in `apps/web/tests/README.md`.
    than it. A lighter glass attempt was rejected; any next attempt is shown as screenshots first.
 5. A refused Review answer still pauses all new online Study. Narrowing that to the affected cards is a
    learning-semantics decision for the owner.
-6. Phase 10 is a release candidate on `work/personal-learning-plan`. Learning plan saves weekday
-   minutes, carryover and optional language shares. Progress reports Study activity, recall, workload
-   and recovery. The Note editor opens Card history. Review the screens before merging and run the
-   device scenarios in [Learning plan and progress](learning-plan.md).
+6. Phase 10 is on protected main (#109). Learning plan saves weekday minutes, carryover and optional
+   language shares. Progress reports Study activity, recall, workload and recovery. The Note editor
+   opens Card history. PR #110 refines the weekday editor and the activity and workload displays.
+   Run the device scenarios in [Learning plan and progress](learning-plan.md).
 7. Phase 11, product readiness, follows device acceptance. The roadmap lists mail, accessibility and
    performance, conflict and deletion operations, and public presentation.
 

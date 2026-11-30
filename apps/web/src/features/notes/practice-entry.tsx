@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query';
-import { SlidersHorizontal } from 'lucide-react';
 import { useEffect } from 'react';
 
 import { useTranslate } from '../../i18n/locale';
@@ -107,19 +106,18 @@ export function PracticeEntry({
           onRetry={summary.retry}
         />
       ) : undefined}
-      {!summary.error && (
-        <div className="flex flex-col gap-8" aria-busy={summary.pending || undefined}>
+      {!summary.error && total > 0 && (
+        <div className="flex flex-col gap-8">
           <Progress value={known} max={total} label={t('practice.knownProgress')} />
-          <p className="h-20 truncate text-13 text-secondary tabular-nums">
-            {total
-              ? remaining || t('practice.cleared')
-              : t(summary.pending ? 'common.loading' : 'practice.notStarted')}
+          <p className="text-14 text-secondary tabular-nums">
+            {remaining || t('practice.cleared')}
           </p>
         </div>
       )}
       <div className="flex flex-wrap gap-8 [&>button]:flex-1">
         <Button
           variant="primary"
+          busy={summary.pending}
           aria-disabled={!available || undefined}
           disabled={available && (summary.pending || !!summary.error)}
           onClick={() => open('resume')}
@@ -128,12 +126,10 @@ export function PracticeEntry({
         </Button>
         <Button
           variant="quiet"
-          className="text-13"
           aria-disabled={!available || undefined}
           disabled={available && (summary.pending || !!summary.error)}
           onClick={() => open('setup')}
         >
-          <SlidersHorizontal size={16} aria-hidden="true" />
           {t('practice.settings')}
         </Button>
       </div>

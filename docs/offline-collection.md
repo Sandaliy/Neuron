@@ -368,9 +368,9 @@ chunks/styles, manifest and install icons. Install precaches the entire allowlis
 installation; failure discards the incomplete shell cache. Navigations use that version's cached HTML
 and assets. Non-GET requests, other origins, and every `/api` request bypass caching. Updates do not
 call `skipWaiting` or `clients.claim`: existing windows keep their matching shell, and a waiting
-update asks the learner to close all Neuron windows and reopen online. Settings also offers a manual
-check for updates under Offline & sync. Activation removes obsolete
-shell caches only after the old worker has no active clients.
+update asks the learner to close all Neuron windows and reopen online. Settings offers a manual
+update check between Appearance and Offline & sync. Activation removes obsolete shell caches only
+after the old worker has no active clients.
 
 Collection completeness and shell readiness are separate. Initial downloading and successful background
 sync are silent outside Settings. Settings' compact Offline & sync section reports readiness, unfinished

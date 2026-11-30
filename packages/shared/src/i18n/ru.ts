@@ -7,6 +7,7 @@ import type { Messages } from './en.js';
  */
 export const ru = {
   'settings.study': 'Учёба',
+  'settings.updates': 'Обновления приложения',
   'offline.checkUpdate': 'Проверить обновления',
   'offline.updateFailed': 'Не удалось проверить обновления. Проверь подключение.',
   'offline.upToDate': 'Установлена последняя версия.',
@@ -452,7 +453,6 @@ export const ru = {
   'practice.mode.listening': 'Аудирование',
   'practice.typingHint': 'Для ответа выбери одно короткое текстовое поле.',
   'practice.knownProgress': 'Известные заметки',
-  'practice.notStarted': 'Практика ещё не начата',
   'practice.differentFields': 'Выбери разные поля вопроса и ответа.',
   'practice.typingAnswerRequired':
     'Для ввода нужно одно короткое текстовое поле ответа. Выбери подходящее поле.',

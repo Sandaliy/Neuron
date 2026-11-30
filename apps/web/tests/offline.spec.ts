@@ -1742,9 +1742,10 @@ test('offline PWA shell reload and reopening retain collection; API responses ar
       });
     } else {
       await page.getByRole('link', { name: 'Settings', exact: true }).click();
-      const check = page.getByRole('button', { name: 'Check for app updates' });
+      const updates = page.getByRole('region', { name: 'App updates' });
+      const check = updates.getByRole('button', { name: 'Check for app updates' });
       await check.click();
-      await expect(page.getByText('App is up to date.')).toBeVisible();
+      await expect(updates.getByRole('status')).toHaveText('App is up to date.');
       updatedWorker = true;
       await check.click();
     }

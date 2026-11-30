@@ -3,6 +3,7 @@
  */
 export const en = {
   'settings.study': 'Study',
+  'settings.updates': 'App updates',
   'offline.checkUpdate': 'Check for app updates',
   'offline.updateFailed': 'Update check failed. Try again online.',
   'offline.upToDate': 'App is up to date.',
@@ -403,7 +404,6 @@ export const en = {
   'practice.mode.listening': 'Listening',
   'practice.typingHint': 'Answer with one short text field.',
   'practice.knownProgress': 'Known Notes',
-  'practice.notStarted': 'Not started yet',
   'practice.differentFields': 'Choose different question and answer fields.',
   'practice.typingAnswerRequired':
     'Typing needs one short text answer. Choose an eligible answer field.',

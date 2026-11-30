@@ -78,26 +78,6 @@ export function OfflineAccess() {
         deliverDeckCreations(),
       ]),
   });
-  const updates = useMutation({
-    mutationFn: async () => {
-      const registration = await navigator.serviceWorker.getRegistration();
-      if (!registration) throw new Error('worker_unavailable');
-      await registration.update();
-      const installing = registration.installing;
-      if (installing && installing.state !== 'installed' && installing.state !== 'activated') {
-        await new Promise<void>((resolve, reject) => {
-          const changed = () => {
-            if (!['installed', 'activated', 'redundant'].includes(installing.state)) return;
-            installing.removeEventListener('statechange', changed);
-            if (installing.state === 'redundant') reject(new Error('update_failed'));
-            else resolve();
-          };
-          installing.addEventListener('statechange', changed);
-          changed();
-        });
-      }
-    },
-  });
   const [details, setDetails] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const section = useRef<HTMLElement>(null);
@@ -230,27 +210,6 @@ export function OfflineAccess() {
                 {t('offline.rebuild')}
               </Button>
             )}
-          </div>
-        )}
-        {import.meta.env.PROD && 'serviceWorker' in navigator && (
-          <div className="flex flex-wrap items-center gap-8 border-t border-subtle pt-8">
-            <Button
-              variant="quiet"
-              busy={updates.isPending}
-              disabled={!online || shell.waiting}
-              onClick={() => updates.mutate()}
-            >
-              {t('offline.checkUpdate')}
-            </Button>
-            <p role="status" className="text-14 text-secondary">
-              {shell.waiting
-                ? t('offline.update')
-                : updates.isError
-                  ? t('offline.updateFailed')
-                  : updates.isSuccess
-                    ? t('offline.upToDate')
-                    : null}
-            </p>
           </div>
         )}
         {work.attention > 0 && (

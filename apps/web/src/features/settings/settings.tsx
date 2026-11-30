@@ -28,6 +28,7 @@ import { PasswordField } from '../auth/password-field';
 import { RecoveryCodes, heldCodes, releaseCodes } from '../auth/recovery-codes';
 
 import { AccountExport } from './account-export';
+import { AppUpdates } from './app-updates';
 import { OfflineAccess } from './offline-access';
 import { TotpEnrollment, TotpRemoval } from './totp';
 
@@ -66,6 +67,7 @@ export function SettingsScreen() {
             </RowGroup>
           </Group>
           <Appearance />
+          <AppUpdates />
           <OfflineAccess />
           <AccountExport />
           <Security />
