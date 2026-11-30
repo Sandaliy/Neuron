@@ -10,7 +10,7 @@ import {
   useSensors,
 } from '@dnd-kit/core';
 import { ChevronRight, GripVertical, MoreHorizontal } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import type { DeckNode } from '@neuron/shared';
 
@@ -71,23 +71,29 @@ export function CollectionDrag({
     placed.current = undefined;
   }, [tree, readOnly]);
   const lastOver = useRef<DropTarget | undefined>(undefined);
+  const releaseTarget = useRef<DropTarget | null | undefined>(undefined);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const toast = useToast();
   const t = useTranslate();
 
-  // Keep the browser's actual pointer target as a second source of truth.
-  // WebKit occasionally keeps dnd-kit's `over` one marker behind while a
-  // marker is mounted during the drag; the native hit-test is current.
-  useEffect(() => {
+  // Collision updates can lag the pointer. Hit-test the release in the capture
+  // phase, before the sensor finishes the drag and removes the markers.
+  useLayoutEffect(() => {
     if (!active) return undefined;
-    const onPointerMove = (event: PointerEvent) => {
+    const hitTest = (event: PointerEvent) => {
       const marker = document
         .elementFromPoint(event.clientX, event.clientY)
         ?.closest<HTMLElement>('[data-drop-target]')?.dataset['dropTarget'];
-      lastOver.current = marker ? dropTargetFromId(tree, active, marker) : undefined;
+      const target = marker ? dropTargetFromId(tree, active, marker) : undefined;
+      if (event.type === 'pointerup') releaseTarget.current = target ?? null;
+      else lastOver.current = target;
     };
-    document.addEventListener('pointermove', onPointerMove, true);
-    return () => document.removeEventListener('pointermove', onPointerMove, true);
+    document.addEventListener('pointermove', hitTest, true);
+    document.addEventListener('pointerup', hitTest, true);
+    return () => {
+      document.removeEventListener('pointermove', hitTest, true);
+      document.removeEventListener('pointerup', hitTest, true);
+    };
   }, [active, tree]);
 
   return (
@@ -96,6 +102,7 @@ export function CollectionDrag({
       collisionDetection={pointerWithin}
       onDragStart={({ active }) => {
         lastOver.current = undefined;
+        releaseTarget.current = undefined;
         setActive(String(active.id));
       }}
       onDragOver={({ over }) => {
@@ -122,6 +129,7 @@ export function CollectionDrag({
       }}
       onDragCancel={() => {
         lastOver.current = undefined;
+        releaseTarget.current = undefined;
         setActive(undefined);
       }}
       onDragEnd={({ active, over }) => {
@@ -129,10 +137,13 @@ export function CollectionDrag({
         if (readOnly) return;
         placed.current = String(active.id);
         const target =
-          lastOver.current ??
-          (isDropTarget(over?.data.current) ? over.data.current : undefined) ??
-          dropTargetFromId(tree, String(active.id), String(over?.id ?? ''));
+          releaseTarget.current !== undefined
+            ? releaseTarget.current
+            : (lastOver.current ??
+              (isDropTarget(over?.data.current) ? over.data.current : undefined) ??
+              dropTargetFromId(tree, String(active.id), String(over?.id ?? '')));
         lastOver.current = undefined;
+        releaseTarget.current = undefined;
         if (!target || target['invalid']) return;
         void actions.move
           .mutateAsync({
