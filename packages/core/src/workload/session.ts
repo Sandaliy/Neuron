@@ -41,7 +41,7 @@ import { marginalCostOfNewCard, newCardAllowance, type NewCardDecision } from '.
 
 import type { StudyDayAnswers } from './availability.js';
 import type { WorkloadConfig } from './config.js';
-import type { DailyLoad, WorkloadCard, WorkloadReview } from './types.js';
+import type { CardId, DailyLoad, WorkloadCard, WorkloadReview } from './types.js';
 import type { RandomSource } from '../fsrs/random.js';
 
 /** Seconds in a minute. */
@@ -93,6 +93,10 @@ export interface SessionRequest {
   readonly newCardMode?: NewCardMode;
   /** Remaining shared admission when this sitting shows a subset of the workload. */
   readonly automaticNewCardLimit?: number;
+  /** Eligible new Cards after a larger workload has distributed its allowance. */
+  readonly automaticNewCardIds?: ReadonlySet<CardId>;
+  /** Account and allocation time left after today's answers have been charged. */
+  readonly remainingPlanMinutes?: number;
   /** The forecast, so the throttle can see whether there is room. */
   readonly load?: readonly DailyLoad[];
   /** The review log, read for answer speed and for carry over. */
@@ -405,6 +409,7 @@ export function buildSession(request: SessionRequest): Session {
   const budgetMinutes =
     request.oneOffMinutes ??
     preset.minutes ??
+    request.remainingPlanMinutes ??
     budgetFor(now, budget, config.scheduler) +
       carryOverMinutes(logs, budget, config.scheduler, now);
 
@@ -489,12 +494,19 @@ export function buildSession(request: SessionRequest): Session {
     ),
     introductions,
   ).map((card) => candidateFor(card, times, today, config));
+  const automaticCandidates = request.automaticNewCardIds
+    ? newCandidates.filter(({ card }) => request.automaticNewCardIds?.has(card.id))
+    : newCandidates;
+  const automaticRoom =
+    request.remainingPlanMinutes === undefined
+      ? roomLeft - spentMinutes
+      : Math.min(budgetMinutes, request.remainingPlanMinutes) - reviewMinutes;
   const automaticFresh = fill(
-    newCandidates.slice(
+    automaticCandidates.slice(
       0,
       Math.min(decision.allowed, request.automaticNewCardLimit ?? decision.allowed),
     ),
-    Math.max(0, roomLeft - spentMinutes),
+    Math.max(0, automaticRoom),
   );
   const overrideFresh = fill(newCandidates, roomLeft);
   const fresh = mode === 'exclude' ? [] : mode === 'override' ? overrideFresh : automaticFresh;

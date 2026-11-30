@@ -7,6 +7,7 @@ import {
   useFixtures,
   usePreferences,
 } from './fixtures';
+import { useProgressFixture } from './progress-fixture';
 
 import type { Page } from '@playwright/test';
 
@@ -90,6 +91,27 @@ for (const theme of THEMES) {
           ? { maxDiffPixels: 500 }
           : { maxDiffPixelRatio: 0.001 }),
       });
+    });
+
+    test('study progress', async ({ page }) => {
+      await usePreferences(page, { theme, locale: 'en', glass: 'off' });
+      await useFixtures(page);
+      await useProgressFixture(page);
+      await page.goto('/progress');
+      await expect(page.getByRole('heading', { name: 'Workload ahead' })).toBeVisible();
+      await settle(page);
+      await expect(page).toHaveScreenshot(`study-progress-${theme}.png`, { fullPage: true });
+    });
+
+    test('learning plan settings', async ({ page }) => {
+      await usePreferences(page, { theme, locale: 'en', glass: 'off' });
+      await useFixtures(page);
+      await page.goto('/settings/learning-plan');
+      await page.getByText('Set shares', { exact: true }).click();
+      await page.getByLabel('German (%)', { exact: true }).fill('60');
+      await expect(page.getByText('Shared time · 40%')).toBeVisible();
+      await settle(page);
+      await expect(page).toHaveScreenshot(`learning-plan-${theme}.png`, { fullPage: true });
     });
 
     test('expanded library hierarchy', async ({ page }) => {

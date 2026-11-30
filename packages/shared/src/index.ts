@@ -476,3 +476,18 @@ export type {
 } from './direction-progression.js';
 export type { DeckWave, WaveNoteMetadata, WaveOrder } from './learning-waves.js';
 export type { PlanningDeck } from './study-planner.js';
+export {
+  learningPlanOf,
+  learningPlanSchema,
+  storedAccountSettingsSchema,
+} from './learning-plan.js';
+export type { LearningPlan } from './learning-plan.js';
+export {
+  cardHistoryQuerySchema,
+  cardHistorySchema,
+  progressGroupSchema,
+  progressQuerySchema,
+  progressSchema,
+} from './api/progress.js';
+export type { Progress, ProgressGroup, StudyActivity } from './api/progress.js';
+export { planningLanguages, studyMinutesSpent, studyPools } from './allocated-study.js';

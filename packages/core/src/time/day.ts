@@ -57,24 +57,21 @@ export interface DayBoundary {
 const EPOCH_WEEKDAY = 4;
 
 /**
- * A formatter for one timezone, and the last offset it was asked for.
+ * A formatter for one timezone, and recent offsets by UTC second.
  *
  * Building a formatter costs far more than using one, and the simulator asks
- * for millions of day indexes, so both are kept. The cache holds one minute of
- * results per timezone: offsets only ever change on a whole minute, so a
- * result reused inside the same minute is the same result.
+ * for millions of day indexes. Forecasting repeatedly visits the same study
+ * boundaries and retry minutes, so keep those offsets in a bounded cache.
  *
  * This is a memo and nothing else. It never changes what a call returns.
  */
 interface ZoneCache {
   readonly format: Intl.DateTimeFormat;
-  /** Minutes since the epoch that the cached offset was computed for. */
-  minute: number;
-  /** The cached offset, or NaN when nothing has been cached yet. */
-  offsetMs: number;
+  readonly offsets: Map<number, number>;
 }
 
 const zoneCaches = new Map<string, ZoneCache>();
+const MAX_CACHED_OFFSETS = 4096;
 
 /**
  * Builds the formatter for a timezone, or returns the one already built.
@@ -103,8 +100,7 @@ function cacheFor(timezone: string): ZoneCache {
       minute: '2-digit',
       second: '2-digit',
     }),
-    minute: Number.NaN,
-    offsetMs: Number.NaN,
+    offsets: new Map(),
   };
 
   zoneCaches.set(timezone, created);
@@ -187,19 +183,18 @@ export function zoneOffsetMs(timezone: string, instant: Date): number {
 
   const cache = cacheFor(timezone);
   const time = instant.getTime();
-  const minute = Math.floor(time / MS_PER_MINUTE);
+  const second = Math.floor(time / MS_PER_SECOND);
 
-  if (cache.minute === minute) {
-    return cache.offsetMs;
-  }
+  const cached = cache.offsets.get(second);
+  if (cached !== undefined) return cached;
 
   // The wall clock is read to the second, so the instant has to be compared to
   // the second as well or the leftover milliseconds land in the offset.
-  const offsetMs =
-    localWallClock(cache.format, instant) - Math.floor(time / MS_PER_SECOND) * MS_PER_SECOND;
+  const offsetMs = localWallClock(cache.format, instant) - second * MS_PER_SECOND;
 
-  cache.minute = minute;
-  cache.offsetMs = offsetMs;
+  if (cache.offsets.size >= MAX_CACHED_OFFSETS)
+    cache.offsets.delete(cache.offsets.keys().next().value!);
+  cache.offsets.set(second, offsetMs);
 
   return offsetMs;
 }

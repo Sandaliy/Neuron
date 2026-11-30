@@ -235,6 +235,11 @@ problem-card thresholds need simulation plus user testing. Historical numbers ar
 
 ### Milestone 10: Personal learning plan, progress and workload insight
 
+The release candidate includes synchronized weekday minutes and optional language shares, a Progress
+screen based on retained Reviews, workload and backlog estimates, six collection breakdowns, and
+per-Card history. See [Learning plan and progress](learning-plan.md) for the implemented rules and
+device acceptance.
+
 **Purpose**
 
 Help learners understand what they retain, what their plan costs, and whether the workload policy is doing

@@ -4,7 +4,7 @@ Where the project stands now, short enough to read at the start of every session
 and in the domain documents; this file says what is true today and what is next. Rewrite a section when
 it stops being true instead of appending to it.
 
-Last updated: 2026-11-30 (ranked waves release candidate, based on `c798728`).
+Last updated: 2026-11-30 (learning plan and progress release candidate, based on `8ebcb68`).
 
 ## Release
 
@@ -49,7 +49,7 @@ Find Notes (#76) adds account-wide Library search with live collection visibilit
 - Triage (9.0): a Deck with 20 or more Notes offers a sweep that marks Notes Known, Unsure or New, with
   Undo, a decisions list and resume. Known is the `known` status; Unsure and New are a mark beside an
   active status (migration 0018). Triage writes no Card or Review and skips Notes with an answered Card.
-- Learning waves (9.1): a Deck's Notes in Study are cut into waves of 50 in file order, Unsure first
+- Learning waves (9.1): a Deck's Notes in Study are cut into waves of 50 in source or frequency order, Unsure first
   inside each wave. The time-based throttle still decides how many start. The Deck screen shows the
   current wave, what Study lets in today or why it lets in none, when the next wave starts and what waits
   after it; Today's rows name the wave instead of every new Note.
@@ -97,8 +97,8 @@ these indexes were applied, so release verification also checks their journal ha
 The category/duplicate journey commits its search and waits for Note rows before opening the editor.
 Installed-iPhone acceptance remains open. See `recent-notes.md` for semantics and acceptance steps.
 
-Not built: offline Import application, splitting problem Notes, Phase 10
-personal plans, mail delivery, a `sync_conflicts` recovery screen.
+Not built: offline Import application, splitting problem Notes, mail delivery, a `sync_conflicts`
+recovery screen.
 
 Owner acceptance on the installed iPhone is the gate for interaction work. The last full acceptance was
 Phase 8.4 (PR #53) and offline Study (PR #54/#55). PR #56 was not accepted: the app still felt slow,
@@ -167,10 +167,9 @@ dropping checks; see "The five-minute CI budget" in `apps/web/tests/README.md`.
    reconnection and account switching. Browser results do not replace installed-device acceptance.
    Include Possible duplicates alongside categories: cross-Deck terms, editor return, local edits,
    pending Notes, reconnection and account switching. See `possible-duplicates.md`.
-2. Frequency rank for waves is implemented on `work/rank-ordered-waves`, with migration 0021.
-   Deck options > Learning wave order defaults to Source order. Frequency rank uses saved Note ranks
-   online and after a complete download syncs the Deck. The branch awaits protected release and
-   installed-iPhone acceptance.
+2. Frequency rank for waves is on protected main (#108), with migration 0021. Deck options > Learning
+   wave order defaults to Source order. Frequency rank uses saved Note ranks online and after a
+   complete download syncs the Deck. Installed-iPhone acceptance remains open.
 3. Accept progressive directions and Slipping Cards on the installed iPhone. Slipping-card thresholds
    need owner testing. Splitting needs an integrity-safe identity and history contract. Also accept
    Account export (download through Files/Share) and a large Import with Undo on the device.
@@ -178,6 +177,12 @@ dropping checks; see "The five-minute CI budget" in `apps/web/tests/README.md`.
    than it. A lighter glass attempt was rejected; any next attempt is shown as screenshots first.
 5. A refused Review answer still pauses all new online Study. Narrowing that to the affected cards is a
    learning-semantics decision for the owner.
+6. Phase 10 is a release candidate on `work/personal-learning-plan`. Learning plan saves weekday
+   minutes, carryover and optional language shares. Progress reports Study activity, recall, workload
+   and recovery. The Note editor opens Card history. Review the screens before merging and run the
+   device scenarios in [Learning plan and progress](learning-plan.md).
+7. Phase 11, product readiness, follows device acceptance. The roadmap lists mail, accessibility and
+   performance, conflict and deletion operations, and public presentation.
 
 ## Acceptance on the iPhone
 
@@ -186,7 +191,7 @@ dropping checks; see "The five-minute CI budget" in `apps/web/tests/README.md`.
   first; the number of new words matches what Today promised.
 - Answer a session, return to the Deck: started rises, waiting falls. When reviews fill the minutes,
   the card says none comes in today and why.
-- Once ranked waves are deployed, import a shuffled frequency list with at least 51 Notes. Set
+- Import a shuffled frequency list with at least 51 Notes. Set
   Learning wave order to Frequency rank. Start Study and check that the lowest ranks start first
   within their triage priority. Download, go offline and check the order again. Reconnect and switch
   back to Source order.
@@ -227,9 +232,9 @@ dropping checks; see "The five-minute CI budget" in `apps/web/tests/README.md`.
   still receive an answer another device made offline from an earlier download. That answer is kept as
   history on the deleted Card and the direction opens again (new identity) when it qualifies. The first
   plan after release opens what existing mature words owe, which can pause new Notes for some days.
-  Planning cost is dominated by the forecast, which predates progression: about 2.7 s per 1,000 young
-  answered Cards in the test seed, and beyond a test worker's memory at 25,000. The sweep adds about
-  0.3 s with nothing to open at 25,000 Notes and 1.8 s to open 5,000 directions.
+  The sweep measured about 0.3 s with nothing to open at 25,000 Notes and 1.8 s to open 5,000
+  directions. The Phase 10 candidate bounds forecast branch storage and computes only the 14 days
+  needed for admission. The local 25,000-Card forecast took about six seconds in a synthetic run.
 - Preliminary offline duplicate keys retain the inherited UTF-16 prefix difference from PostgreSQL
   for very long supplementary-Unicode terms. Server groups remain authoritative; see
   `possible-duplicates.md`. The existing normalization and Import contract are unchanged.

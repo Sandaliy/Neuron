@@ -13,9 +13,11 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { LOCALES, PLANS, THEMES } from '@neuron/shared';
-import type { DeckSettings } from '@neuron/shared';
+import type { storedAccountSettingsSchema } from '@neuron/shared';
 
 import { literalList } from './columns.js';
+
+import type { z } from 'zod';
 
 /**
  * The four tables Better Auth needs, plus the settings that hang off a user.
@@ -68,7 +70,10 @@ export const user = pgTable(
      * this holds the same shape a deck does and is validated with the same
      * schema.
      */
-    settings: jsonb('settings').$type<DeckSettings>().notNull().default({}),
+    settings: jsonb('settings')
+      .$type<z.infer<typeof storedAccountSettingsSchema>>()
+      .notNull()
+      .default({}),
     /**
      * The user's version counter.
      *

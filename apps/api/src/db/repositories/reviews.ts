@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
 
 import {
   seedFromReviewId,
@@ -102,7 +102,12 @@ export interface ReviewRepository {
   /** All historical answers, including those before a card reset. */
   countForCards: (cardIds: readonly string[]) => Promise<number>;
   /** Historical answers with card direction, for workload forecasting. */
-  workload: () => Promise<WorkloadReview[]>;
+  workload: (includePriorDue?: boolean) => Promise<(WorkloadReview & { priorDue: Date | null })[]>;
+  recentEvents: (
+    cardId: string,
+    offset: number,
+    limit: number,
+  ) => Promise<(ReviewRow & { undone: boolean })[]>;
   /** Rebuilds a card's state from its log, without writing anything. */
   rebuild: (cardId: string) => Promise<SchedulingState>;
   /** Appends entries whose scheduling was already decided elsewhere. */
@@ -611,11 +616,25 @@ export function reviewRepository(userId: string, run: Runner): ReviewRepository 
       });
     },
 
-    async workload() {
+    async workload(includePriorDue = false) {
       return run(async (tx) => {
         const rows = await tx
           .select({
-            review: reviews,
+            review: {
+              rating: reviews.rating,
+              reviewedAt: reviews.reviewedAt,
+              elapsedDays: reviews.elapsedDays,
+              scheduledDays: reviews.scheduledDays,
+              placedDue: reviews.placedDue,
+              stateBefore: reviews.stateBefore,
+              stabilityBefore: reviews.stabilityBefore,
+              difficultyBefore: reviews.difficultyBefore,
+              durationMs: reviews.durationMs,
+              cardId: reviews.cardId,
+            },
+            priorDue: includePriorDue
+              ? sql<string | null>`${reviews.priorState}->>'due'`
+              : sql<null>`null`,
             direction: cards.direction,
             deckId: cards.deckId,
             noteId: cards.noteId,
@@ -632,13 +651,33 @@ export function reviewRepository(userId: string, run: Runner): ReviewRepository 
           )
           .orderBy(asc(reviews.reviewedAt), asc(reviews.id));
 
-        return rows.map(({ review: row, direction, deckId, noteId }) => ({
+        return rows.map(({ review: row, direction, deckId, noteId, priorDue }) => ({
           ...toReviewLog(row),
           cardId: row.cardId,
           deckId,
           noteId,
           direction: direction as WorkloadReview['direction'],
+          priorDue: priorDue ? new Date(priorDue) : null,
         }));
+      });
+    },
+
+    async recentEvents(cardId, offset, limit) {
+      return run(async (tx) => {
+        const rows = await tx
+          .select({
+            event: reviews,
+            undone: sql<boolean>`exists (
+              select 1 from reviews cancellation
+              where cancellation.user_id = ${userId} and cancellation.cancels_review_id = reviews.id
+            )`,
+          })
+          .from(reviews)
+          .where(and(eq(reviews.userId, userId), eq(reviews.cardId, cardId)))
+          .orderBy(desc(reviews.reviewedAt), desc(reviews.rev), desc(reviews.id))
+          .offset(offset)
+          .limit(limit);
+        return rows.map(({ event, undone }) => ({ ...event, undone }));
       });
     },
 

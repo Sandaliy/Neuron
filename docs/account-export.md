@@ -12,7 +12,7 @@ is added. All relationships use the stored IDs, including deleted and purged tom
 
 | Entity             | Exported data                                                                                                                                                                               |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `preferences`      | Account ID, synchronized locale/theme, timezone, day cutoff, root study settings, current revision                                                                                          |
+| `preferences`      | Account ID, synchronized locale/theme, timezone, day cutoff, root study settings with language shares, current revision                                                                     |
 | `noteTypes`        | Built-in and account-owned definitions, field descriptions, Card templates and lifecycle timestamps                                                                                         |
 | `decks`            | Folders and Decks, parent/path/order, names, settings overrides, learning wave order, deletion operation and lifecycle                                                                      |
 | `notes`            | Type/Deck/Import IDs, every supported vocab/basic/cloze field, grammar and accepted answers, tags, source, rank, status, triage and lifecycle                                               |

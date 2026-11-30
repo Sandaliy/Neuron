@@ -126,6 +126,9 @@ export interface NoteRepository {
     deckIds: readonly string[],
     rankedDeckIds: readonly string[],
   ) => Promise<Pick<NoteRow, 'id' | 'rank' | 'triage'>[]>;
+  progressMetadata: () => Promise<
+    Pick<NoteRow, 'id' | 'noteTypeId' | 'source' | 'rank' | 'triage'>[]
+  >;
   /**
    * The browse screen: filtered, and one page at a time.
    *
@@ -566,6 +569,21 @@ export function noteRepository(userId: string, run: Runner): NoteRepository {
               isNull(notes.purgedAt),
             ),
           ),
+      );
+    },
+
+    async progressMetadata() {
+      return run((tx) =>
+        tx
+          .select({
+            id: notes.id,
+            noteTypeId: notes.noteTypeId,
+            source: notes.source,
+            rank: notes.rank,
+            triage: notes.triage,
+          })
+          .from(notes)
+          .where(and(eq(notes.userId, userId), isNull(notes.deletedAt), isNull(notes.purgedAt))),
       );
     },
 

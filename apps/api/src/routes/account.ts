@@ -68,6 +68,7 @@ export function accountRoutes(parts: ServerParts): Hono<RequestBindings> {
   routes.get('/', async (context) => {
     const person = signedIn(context);
     const row = await repositoriesOf(context).account.read();
+    const { languageShares, ...settings } = row.settings;
 
     return context.json({
       id: person.id,
@@ -79,7 +80,8 @@ export function accountRoutes(parts: ServerParts): Hono<RequestBindings> {
       timezone: row.timezone,
       dayCutoffHour: row.dayCutoffHour,
       plan: row.plan,
-      settings: row.settings,
+      settings,
+      languageShares: languageShares ?? null,
       twoFactorEnabled: person.twoFactorEnabled,
       revision: row.currentRev,
     });
@@ -93,14 +95,17 @@ export function accountRoutes(parts: ServerParts): Hono<RequestBindings> {
       ...(body.timezone === undefined ? {} : { timezone: body.timezone }),
       ...(body.dayCutoffHour === undefined ? {} : { dayCutoffHour: body.dayCutoffHour }),
       ...(body.settings === undefined ? {} : { settings: body.settings as DeckSettings }),
+      ...(body.learningPlan === undefined ? {} : { learningPlan: body.learningPlan }),
     });
+    const { languageShares, ...settings } = row.settings;
 
     return context.json({
       locale: row.locale,
       theme: row.theme,
       timezone: row.timezone,
       dayCutoffHour: row.dayCutoffHour,
-      settings: row.settings,
+      settings,
+      languageShares: languageShares ?? null,
       revision: row.currentRev,
     });
   });

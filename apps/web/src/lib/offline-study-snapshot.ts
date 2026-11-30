@@ -209,6 +209,8 @@ export function planDownloadedStudy(
     downloadedAccount.revision === snapshot.cursor &&
     account.timezone === downloadedAccount.timezone &&
     account.dayCutoffHour === downloadedAccount.dayCutoffHour &&
+    JSON.stringify(account.languageShares ?? null) ===
+      JSON.stringify(downloadedAccount.languageShares ?? null) &&
     JSON.stringify(account.settings) === JSON.stringify(downloadedAccount.settings)
       ? null
       : 'settings';
@@ -569,6 +571,9 @@ export function planDownloadedStudy(
     ),
   ].sort();
   const selected = new Set(scopeDeckIds);
+  if (account.languageShares)
+    for (const deck of liveDecks)
+      if (deck.settings?.dailyStudyIncluded !== false) selected.add(deck.id);
   const pool = [...cards.values()]
     .filter(
       (card) =>
@@ -580,6 +585,7 @@ export function planDownloadedStudy(
     .sort((a, b) => Date.parse(a.due) - Date.parse(b.due) || a.id.localeCompare(b.id));
   const result = planDailyStudy({
     account,
+    languageShares: account.languageShares,
     collections: decks,
     scopeDeckIds,
     explicitScope: scope !== undefined,

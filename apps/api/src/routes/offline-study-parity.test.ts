@@ -129,6 +129,32 @@ describe.skipIf(!database)(
         events: [],
       };
     }
+
+    it('round-trips allocated minutes into a downloaded and explicitly scoped Study plan', async () => {
+      const learningPlan = {
+        minutesByWeekday: [30, 15, 15, 15, 15, 15, 30],
+        allowCarryOver: false,
+        languageShares: { de: 55, en: 30 },
+      };
+      const saved = await server.request('/api/account', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ learningPlan }),
+      });
+      expect(saved.status).toBe(200);
+      try {
+        current = await download();
+        expect((current.account as Me).languageShares).toEqual(learningPlan.languageShares);
+        expect((current.account as Me).settings).not.toHaveProperty('languageShares');
+        await compare({ targetLanguage: 'de', deckIds: [german] });
+        await compare({ targetLanguage: 'en', deckIds: [paused], minutes: 8 });
+      } finally {
+        await repositories.account.updatePreferences({
+          learningPlan: { ...learningPlan, languageShares: null, allowCarryOver: true },
+        });
+        current = await download();
+      }
+    });
     async function compare(
       body: Partial<DailyStudySessionRequest>,
       time = '2026-10-15T12:00:00.000Z',

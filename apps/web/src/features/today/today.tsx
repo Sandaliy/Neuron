@@ -72,6 +72,7 @@ export function estimateMinutes(due: number): number {
 
 export function TodayScreen() {
   const t = useTranslate();
+  const navigate = useNavigate();
   const decks = useDeckTree();
   const connection = useOffline();
   const learning = useLearningNavigation('study');
@@ -131,7 +132,12 @@ export function TodayScreen() {
             new Date(),
           )}
         </time>
-        <h1 className="text-32 tracking-tight text-primary">{t('today.title')}</h1>
+        <div className="flex items-center justify-between gap-12">
+          <h1 className="text-32 tracking-tight text-primary">{t('today.title')}</h1>
+          <Button variant="text" onClick={() => void navigate({ to: '/progress' })}>
+            {t('progress.title')}
+          </Button>
+        </div>
       </header>
       {decks.isPending && <Skeleton className="h-56 w-full" />}
       {decks.error && !decks.data && (
@@ -721,6 +727,14 @@ function Waiting({
             {t(`offline.study.${result.offlineStudy.limit}`)}
           </p>
         )}
+        {result?.allocation?.remainingMinutes === 0 &&
+        result.availableCount > 0 &&
+        !updating &&
+        !minutes ? (
+          <p role="status" className="text-14 text-secondary">
+            {t('plan.noMinutes')}
+          </p>
+        ) : null}
         {setup}
         {selected.length > 0 && result && !replacingPlan && !singleUnsupported && !caughtUp && (
           <Button

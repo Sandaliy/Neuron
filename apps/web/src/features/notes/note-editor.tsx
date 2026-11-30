@@ -60,6 +60,7 @@ import { ErrorState, SkeletonRows } from '../../ui/states';
 import { TextArea } from '../../ui/textarea';
 import { useToast } from '../../ui/toast';
 import { CollectionPicker } from '../library/collection-picker';
+import { CardHistory } from '../progress/card-history';
 
 import { CardPreview } from './card-preview';
 import { NoteDirections } from './note-directions';
@@ -1170,6 +1171,8 @@ function Editor({
           <CardPreview cards={preview} labelled={false} />
         </Disclosure>
       )}
+
+      {note && !conversion && cards.length > 0 ? <CardHistory cards={cards} /> : null}
 
       {conversion && (
         <div ref={conversionActions} className="flex flex-col gap-8">

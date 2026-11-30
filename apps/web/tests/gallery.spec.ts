@@ -22,7 +22,7 @@ test.describe('component gallery', () => {
     await expect(page.getByRole('heading', { name: 'Components and every state' })).toBeVisible();
     const specimenStyle = await page.addStyleTag({
       content:
-        '[data-learning-specimen], [data-triage-specimen], [data-wave-specimen] { display: none !important; }',
+        '[data-learning-specimen], [data-triage-specimen], [data-wave-specimen], [data-workload-specimen] { display: none !important; }',
     });
 
     // A full-page shot asks Chromium to lay out nearly seventeen thousand
@@ -55,5 +55,6 @@ test.describe('component gallery', () => {
     await expect(page.locator('[data-learning-specimen]')).toHaveScreenshot('learning-card.png');
     await expect(page.locator('[data-triage-specimen]')).toHaveScreenshot('triage.png');
     await expect(page.locator('[data-wave-specimen]')).toHaveScreenshot('learning-wave.png');
+    await expect(page.locator('[data-workload-specimen]')).toHaveScreenshot('workload.png');
   });
 });

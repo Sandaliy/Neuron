@@ -72,7 +72,10 @@ export interface Repositories {
    * still allocates its own revision. Creating a note and its cards belongs here: a note with no cards
    * is invisible, and a card with no note is an error waiting to be read.
    */
-  readonly transaction: <T>(work: (repositories: Repositories) => Promise<T>) => Promise<T>;
+  readonly transaction: <T>(
+    work: (repositories: Repositories) => Promise<T>,
+    options?: { readonly snapshot: true },
+  ) => Promise<T>;
 }
 
 function build(db: Database, userId: string, run: Runner): Repositories {
@@ -97,14 +100,19 @@ function build(db: Database, userId: string, run: Runner): Repositories {
     triage: triageRepository(userId, run),
     account: accountRepository(userId, run),
 
-    transaction: async (work) =>
-      db.transaction(async (tx) => {
-        await nameUser(tx, userId);
+    transaction: async (work, options) =>
+      db.transaction(
+        async (tx) => {
+          await nameUser(tx, userId);
 
-        // The nested set runs everything on this transaction rather than
-        // opening its own. Revision allocation stays with each repository write.
-        return work(build(db, userId, async (inner) => inner(tx)));
-      }),
+          // The nested set runs everything on this transaction rather than
+          // opening its own. Revision allocation stays with each repository write.
+          return work(build(db, userId, async (inner) => inner(tx)));
+        },
+        options?.snapshot
+          ? { isolationLevel: 'repeatable read', accessMode: 'read only' }
+          : undefined,
+      ),
   };
 }
 

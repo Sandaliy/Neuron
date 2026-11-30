@@ -272,15 +272,7 @@ function mergeParticles(first: Particle, second: Particle): Particle {
  * two days and half of it worth two months, is not flattened into one card
  * worth a month. The cap is what keeps the pass linear.
  */
-function addParticle(bucket: Map<number, Particle[]>, cardIndex: number, arriving: Particle): void {
-  const waiting = bucket.get(cardIndex);
-
-  if (waiting === undefined) {
-    bucket.set(cardIndex, [arriving]);
-
-    return;
-  }
-
+function addParticle(waiting: Particle[], arriving: Particle): void {
   waiting.push(arriving);
 
   if (waiting.length <= MAX_PARTICLES_PER_CARD_DAY) {
@@ -344,7 +336,6 @@ function runExpected(
   const boundary = config.scheduler;
   const today = dayIndexOf(now, boundary);
   const days = emptyDays(horizonDays);
-  const pending: Map<number, Particle[]>[] = Array.from({ length: horizonDays }, () => new Map());
   const likeliest = likeliestRating(ratings);
   // Fuzz is off inside the forecast: two devices have to agree on it, and a
   // scattered due date would only blur a number that is already an average.
@@ -352,28 +343,19 @@ function runExpected(
     ? { ...config.scheduler, enableFuzz: false }
     : config.scheduler;
 
+  // Each Card is independent. Finish its trajectory before retaining any
+  // branches for the next one, so peak forecast storage is one horizon.
   for (const [index, particle] of seeded.entries()) {
-    const bucket = pending[seedOffsets[index] ?? 0];
+    const card = cards[index];
+    const seedOffset = seedOffsets[index] ?? 0;
+    if (!card || seedOffset >= horizonDays) continue;
+    const pending: Particle[][] = [];
+    pending[seedOffset] = [particle];
 
-    if (bucket !== undefined) {
-      addParticle(bucket, index, particle);
-    }
-  }
-
-  for (let offset = 0; offset < horizonDays; offset += 1) {
-    const bucket = pending[offset];
-    const day = days[offset];
-
-    if (bucket === undefined || day === undefined) {
-      continue;
-    }
-
-    for (const [cardIndex, waiting] of bucket) {
-      const card = cards[cardIndex];
-
-      if (card === undefined) {
-        continue;
-      }
+    for (let offset = seedOffset; offset < horizonDays; offset += 1) {
+      const waiting = pending[offset];
+      const day = days[offset];
+      if (!waiting || !day) continue;
 
       // Everything this card still has to do inside this one day. A lapse
       // sends it back in ten minutes, which is the same day, so the day is not
@@ -425,13 +407,12 @@ function runExpected(
 
         for (const branch of branches) {
           const nextOffset = dayIndexOf(branch.state.due, boundary) - today;
-          const later = pending[nextOffset];
           const spread = { weight: branch.weight * scale, state: branch.state };
 
           if (nextOffset <= offset) {
             chain.push(spread);
-          } else if (later !== undefined) {
-            addParticle(later, cardIndex, spread);
+          } else if (nextOffset < horizonDays) {
+            addParticle((pending[nextOffset] ??= []), spread);
           }
         }
       }

@@ -1,0 +1,145 @@
+import { expect, test } from '@playwright/test';
+
+import { useFixtures, usePreferences } from './fixtures';
+import { useProgressFixture } from './progress-fixture';
+
+test('shows measured progress and changes the attribution group', async ({ page }) => {
+  await usePreferences(page, { theme: 'dark', locale: 'en' });
+  await useFixtures(page);
+  await useProgressFixture(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Progress', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Last 30 study days' })).toBeVisible();
+  await expect(page.getByText('Recalled 89% · 268 of 300 review attempts').first()).toBeVisible();
+  await expect(page.getByRole('table').getByText('Est. review min')).toBeVisible();
+  await expect(page.getByText('Estimated to clear by Dec 2', { exact: false })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Group progress by' }).selectOption('source');
+  await expect(page.getByText('Lesson one')).toBeVisible();
+});
+
+test('validates and saves the weekday plan and language shares', async ({ page }) => {
+  await useFixtures(page);
+  let saved: unknown;
+  await page.route(
+    (url) => url.pathname === '/api/account',
+    async (route) => {
+      if (route.request().method() !== 'PATCH') return route.fallback();
+      saved = route.request().postDataJSON();
+      return route.fulfill({ json: {} });
+    },
+  );
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Learning plan Study time by day and language' }).click();
+  await page.getByLabel('Monday', { exact: true }).fill('22');
+  const carry = page.getByRole('switch', { name: 'Carry over unused minutes' });
+  await carry.click();
+  const mode = page.getByRole('radio', { name: 'Set shares' });
+  await mode.focus();
+  await mode.press('Space');
+  const submit = page.getByRole('button', { name: 'Save', exact: true });
+  await page.getByLabel('German (%)', { exact: true }).fill('70');
+  const english = page.getByLabel('English (%)', { exact: true });
+  await english.fill('40');
+  await expect(page.getByText('Shares must add up to 100% or less.')).toBeVisible();
+  await expect(submit).toBeDisabled();
+  await english.fill('25');
+  await expect(page.getByText('Shared time · 5%')).toBeVisible();
+  await submit.click();
+  await expect
+    .poll(() => saved)
+    .toEqual({
+      learningPlan: {
+        minutesByWeekday: [30, 22, 15, 15, 15, 15, 30],
+        allowCarryOver: false,
+        languageShares: { de: 70, en: 25 },
+      },
+    });
+});
+
+test('opens the current Card and marks a cancelled answer in history', async ({ page }) => {
+  const at = '2026-11-28T12:00:00.000Z';
+  const id = (value: number) => `01900000-0000-7000-8000-${String(value).padStart(12, '0')}`;
+  const deckId = id(100);
+  await useFixtures(page, {
+    decks: [
+      {
+        id: deckId,
+        name: 'German',
+        kind: 'deck',
+        parentId: null,
+        path: [],
+        children: [],
+        due: 0,
+        fresh: 0,
+        noteCount: 1,
+        position: 0,
+        rev: 1,
+        createdAt: at,
+        updatedAt: at,
+        settings: { targetLanguage: 'de', nativeLanguage: 'en' },
+      },
+    ],
+  });
+  const note = {
+    id: id(101),
+    deckId,
+    noteType: 'vocab',
+    fields: { term: 'Sorgfalt', translation: 'care' },
+    tags: [],
+    rank: null,
+    source: null,
+    status: 'active',
+    importBatchId: null,
+    rev: 2,
+    createdAt: at,
+    updatedAt: at,
+  };
+  const card = {
+    id: id(102),
+    noteId: note.id,
+    deckId: note.deckId,
+    direction: 'recognition',
+    slot: 0,
+    state: 'review',
+    due: at,
+    lastReview: at,
+    stability: 12,
+    difficulty: 4,
+    reps: 3,
+    lapses: 1,
+    learningStep: 0,
+    suspendedAt: null,
+    unlockedAt: at,
+    updatedAt: at,
+    rev: 2,
+  };
+  await page.route(
+    (url) => url.pathname === `/api/notes/${note.id}`,
+    (route) => route.fulfill({ json: { note, cards: [card] } }),
+  );
+  await page.route(
+    (url) => url.pathname === `/api/study/history/${card.id}`,
+    (route) =>
+      route.fulfill({
+        json: {
+          card,
+          hasMore: false,
+          history: [
+            {
+              id: id(103),
+              at,
+              kind: 'undone',
+              rating: 'again',
+              stateBefore: 'review',
+              dueAfter: at,
+              durationMs: 9000,
+            },
+          ],
+        },
+      }),
+  );
+  await page.goto(`/notes/${note.id}?deckId=${deckId}`);
+  const history = page.getByRole('button', { name: 'Card history', exact: true });
+  await history.click();
+  await expect(page.getByText('Again (undone)')).toBeVisible();
+});

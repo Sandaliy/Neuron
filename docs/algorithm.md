@@ -330,6 +330,11 @@ capped at one extra day's worth, and only counting days after the person's first
 review: somebody who installed the application yesterday has not been skipping
 sessions.
 
+The account can reserve shares of this time for individual learning languages. A sitting uses its
+remaining share and the remaining account time. Automatic admission still spends one account-wide
+allowance. [Learning plan and progress](learning-plan.md) describes how Study divides that allowance
+and how Progress reports the resulting workload.
+
 ## 4. What one new card costs
 
 ```

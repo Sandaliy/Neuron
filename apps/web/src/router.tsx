@@ -99,6 +99,14 @@ const SettingsScreen = lazyRouteComponent(
   'SettingsScreen',
 );
 const TodayScreen = lazyRouteComponent(() => import('./features/today/today'), 'TodayScreen');
+const ProgressScreen = lazyRouteComponent(
+  () => import('./features/progress/progress'),
+  'ProgressScreen',
+);
+const LearningPlanScreen = lazyRouteComponent(
+  () => import('./features/progress/learning-plan'),
+  'LearningPlanScreen',
+);
 
 /**
  * The routes, written out rather than generated from the file tree.
@@ -382,6 +390,20 @@ const settingsRoute = createRoute({
   component: SettingsScreen,
 });
 
+const learningPlanRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/settings/learning-plan',
+  component: LearningPlanScreen,
+  staticData: { navTab: '/settings' },
+});
+
+const progressRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/progress',
+  component: ProgressScreen,
+  staticData: { navTab: '/' },
+});
+
 /**
  * The component gallery, and only outside production.
  *
@@ -424,6 +446,8 @@ const routeTree = rootRoute.addChildren([
     noteRoute,
     importRoute,
     settingsRoute,
+    learningPlanRoute,
+    progressRoute,
   ]),
   ...devRoutes,
 ]);
