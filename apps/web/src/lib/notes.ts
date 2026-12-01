@@ -503,7 +503,9 @@ export function useNoteActions() {
       return operation;
     },
     onSettled: reconcileRecovery,
-    onSuccess: (_result, id) => {
+    onSuccess: async (_result, id) => {
+      // A read started during the write may still carry the previous listing.
+      await client.cancelQueries({ queryKey: [NOTE_KEY, 'list'] }, { revert: false, silent: true });
       client.removeQueries({ queryKey: [NOTE_KEY, id], exact: true });
       client.setQueriesData<NotePages>(
         { queryKey: [NOTE_KEY, 'list'] },

@@ -1633,35 +1633,15 @@
 .neu-swipe[data-swipe-armed='true'] > [data-swipe-action]::before {
   opacity: 1;
 }
-.neu-swipe[data-swipe-committing] {
-  opacity: 0;
-  pointer-events: none;
-}
 .neu-note-toggle-control {
   /* Match a native field's line, vertical padding and border without moving its label. */
   min-height: calc(1lh + var(--u-3) * 2 + 2px);
 }
 
 /* Collection objects share a surface; Folder identity carries the hierarchy. */
-/*
- * A Folder or Deck being dragged is the same row, lifted: a step larger and a
- * floating shadow, arriving on the press curve. Nothing about its colour or
- * contents changes, so picking it up reads as moving it, not replacing it.
- */
-[data-collection-preview] {
-  transform: scale(1.02);
-  animation: neu-lift var(--dur-2) var(--ease-enter) backwards;
-}
+/* A drag preview keeps the row's footprint and follows the pointer at full size. */
 [data-collection-preview] > * {
   box-shadow: var(--elev-3);
-}
-@keyframes neu-lift {
-  from {
-    transform: none;
-  }
-  to {
-    transform: scale(1.02);
-  }
 }
 .neu-collection-surface {
   box-shadow: inset 0 0 0 1px var(--border-subtle);

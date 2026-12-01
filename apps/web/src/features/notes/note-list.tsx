@@ -1,7 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { useWindowVirtualizer } from '@tanstack/react-virtual';
-import { Plus, RotateCw, Upload, Trash2, Search } from 'lucide-react';
+import { Plus, RotateCw, Upload, Search } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
@@ -21,7 +21,7 @@ import type {
 
 import { useTranslate, useLocale } from '../../i18n/locale';
 import { describe } from '../../lib/api';
-import { useCapabilities } from '../../lib/capabilities';
+import { hasServerAuthority, useCapabilities } from '../../lib/capabilities';
 import { findDeck, flatten, useDeckTree } from '../../lib/decks';
 import { useLearningNavigation } from '../../lib/learning-navigation';
 import { noteEdits } from '../../lib/note-outbox';
@@ -100,17 +100,35 @@ export function NoteListScreen({
   const toast = useToast();
   const { mutateAsync: deleteNote } = useNoteActions().remove;
   const deleting = useRef(new Set<string>());
+  const [pendingDeletes, setPendingDeletes] = useState<ReadonlySet<string>>(new Set());
   const removeNote = useCallback(
-    async (id: string) => {
-      if (deleting.current.has(id)) return;
+    async (id: string, exited: Promise<void>) => {
+      if (deleting.current.has(id)) return false;
+      const visit = accountEpoch();
       deleting.current.add(id);
       try {
+        await exited;
+        if (visit !== accountEpoch()) return false;
+        if (!hasServerAuthority()) {
+          toast.show(t('offline.serverRequired'));
+          return false;
+        }
+        setPendingDeletes((current) => new Set(current).add(id));
         await deleteNote(id);
-        toast.show(t('note.deleted'));
+        // A confirmation can cover the next row while the learner keeps deleting.
+        toast.show(t('note.deleted'), 'neutral', { passive: true });
+        return true;
       } catch (error) {
         toast.show(t(describe(error).key, describe(error).values));
+        return false;
       } finally {
         deleting.current.delete(id);
+        setPendingDeletes((current) => {
+          if (!current.has(id)) return current;
+          const next = new Set(current);
+          next.delete(id);
+          return next;
+        });
       }
     },
     [deleteNote, toast, t],
@@ -218,13 +236,12 @@ export function NoteListScreen({
         ? []
         : [
             ...new Map(
-              (notes.data?.pages.flatMap((page) => page.items) ?? []).map((note) => [
-                note.id,
-                note,
-              ]),
+              (notes.data?.pages.flatMap((page) => page.items) ?? [])
+                .filter((note) => !pendingDeletes.has(note.id))
+                .map((note) => [note.id, note]),
             ).values(),
           ],
-    [unavailable, notes.data],
+    [unavailable, notes.data, pendingDeletes],
   );
   const deck = deckId === undefined ? undefined : findDeck(decks.data ?? [], deckId);
   const head = useCollectionHead(decks.data ?? [], deckId ?? '');
@@ -703,7 +720,7 @@ function VirtualNotes({
   readonly selected: ReadonlySet<string>;
   readonly onToggle: (id: string) => void;
   readonly onOpen: (id: string) => void;
-  readonly onRemove: (id: string) => Promise<void>;
+  readonly onRemove: (id: string, exited: Promise<void>) => Promise<boolean>;
   readonly layoutKey: string;
   readonly hasMore: boolean;
   readonly onNeedMore: () => void;
@@ -761,7 +778,7 @@ function VirtualNotes({
       ref={list}
       data-g="card"
       data-rows=""
-      className="overflow-hidden rounded-24 border border-glass"
+      className="overflow-hidden rounded-24 border border-glass [overflow-anchor:none]"
     >
       <div className="relative w-full" style={{ height: `${virtual.getTotalSize()}px` }}>
         {items.map((item) => {
@@ -829,7 +846,7 @@ const NoteRow = memo(function NoteRow({
   readonly selected: boolean;
   readonly onToggle: (id: string) => void;
   readonly onOpen: (id: string) => void;
-  readonly onRemove: (id: string) => Promise<void>;
+  readonly onRemove: (id: string, exited: Promise<void>) => Promise<boolean>;
   readonly revealed: boolean;
   readonly onReveal: (id: string | null) => void;
 }) {
@@ -849,10 +866,12 @@ const NoteRow = memo(function NoteRow({
         label={t('note.delete')}
         disabled={selecting || readOnly}
         open={revealed}
+        showDirect={!selecting}
         onOpen={(open) => onReveal(open ? note.id : null)}
-        onDelete={() => {
+        onUnavailable={() => toast.show(t('offline.serverRequired'))}
+        onDelete={(exited) => {
           onReveal(null);
-          return onRemove(note.id);
+          return onRemove(note.id, exited);
         }}
       >
         <DenseRow
@@ -907,27 +926,6 @@ const NoteRow = memo(function NoteRow({
             </>
           }
         />
-        {!selecting && (
-          <button
-            type="button"
-            aria-label={t('note.delete')}
-            data-direct-delete=""
-            aria-disabled={readOnly || undefined}
-            style={{ visibility: revealed ? 'hidden' : undefined }}
-            title={t('note.delete')}
-            className="flex size-44 shrink-0 items-center justify-center self-center rounded-12 text-tertiary hover:text-error active:bg-fill-error-quiet active:scale-95"
-            onClick={() => {
-              if (readOnly) {
-                toast.show(t('offline.serverRequired'));
-                return;
-              }
-              onReveal(null);
-              onRemove(note.id);
-            }}
-          >
-            <Trash2 size={16} aria-hidden="true" />
-          </button>
-        )}
       </SwipeDelete>
     </>
   );

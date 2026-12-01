@@ -3,7 +3,9 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
@@ -26,7 +28,7 @@ import type { ReactNode } from 'react';
 type Tone = 'neutral' | 'danger';
 
 interface ToastValue {
-  readonly show: (message: string, tone?: Tone) => void;
+  readonly show: (message: string, tone?: Tone, options?: { readonly passive?: boolean }) => void;
 }
 
 const ToastContext = createContext<ToastValue | undefined>(undefined);
@@ -56,21 +58,36 @@ interface Message {
   readonly text: string;
   readonly tone: Tone;
   readonly open: boolean;
+  readonly passive: boolean;
 }
 
 export function ToastProvider({ children }: { readonly children: ReactNode }) {
   const [messages, setMessages] = useState<readonly Message[]>([]);
+  const nextId = useRef(0);
   const visit = useSyncExternalStore(onOfflineChange, accountEpoch);
 
   const show = useCallback(
-    (text: string, tone: Tone = 'neutral') => {
+    (text: string, tone: Tone = 'neutral', options?: { readonly passive?: boolean }) => {
       if (visit !== accountEpoch()) return;
-      setMessages((current) => [
-        { id: Date.now() + current.length, visit, text, tone, open: true },
+      setMessages([
+        { id: ++nextId.current, visit, text, tone, open: true, passive: options?.passive === true },
       ]);
     },
     [visit],
   );
+
+  const close = useCallback((id: number) => {
+    setMessages((current) =>
+      current.map((item) => (item.id === id ? { ...item, open: false } : item)),
+    );
+  }, []);
+  const current = messages[0];
+  useEffect(() => {
+    if (!current?.passive || !current.open || current.visit !== visit) return;
+    // Its lifetime is independent of hover or focus left by a previous toast.
+    const timer = setTimeout(() => close(current.id), readingTime(current.text, current.tone));
+    return () => clearTimeout(timer);
+  }, [current, visit, close]);
 
   const value = useMemo(() => ({ show }), [show]);
 
@@ -85,24 +102,20 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
             <RadixToast.Root
               key={message.id}
               data-g="toast"
+              tabIndex={message.passive ? -1 : undefined}
               open={message.open}
-              duration={readingTime(message.text, message.tone)}
+              duration={message.passive ? Infinity : readingTime(message.text, message.tone)}
               onAnimationEnd={(event) => {
                 if (event.target === event.currentTarget && !message.open) {
                   setMessages((current) => current.filter((item) => item.id !== message.id));
                 }
               }}
               onOpenChange={(open) => {
-                if (!open) {
-                  setMessages((current) =>
-                    current.map((item) =>
-                      item.id === message.id ? { ...item, open: false } : item,
-                    ),
-                  );
-                }
+                if (!open) close(message.id);
               }}
               className={[
-                'pointer-events-auto rounded-18 px-16 py-12 text-14',
+                'rounded-18 px-16 py-12 text-14',
+                message.passive ? 'pointer-events-none' : 'pointer-events-auto',
                 'data-[state=open]:neu-toast-in data-[state=closed]:neu-toast-out',
                 message.tone === 'danger' ? 'text-error' : 'text-primary',
               ].join(' ')}

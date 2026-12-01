@@ -1,19 +1,34 @@
 import { useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
+import { Copy, ListChecks, RotateCcw } from 'lucide-react';
 
 import type { DeckNode, MessageKey } from '@neuron/shared';
 
 import { useTranslate } from '../../i18n/locale';
 import { findDeck, useDeckTree } from '../../lib/decks';
 import { accountEpoch, useOffline } from '../../lib/offline';
-import { RowGroup } from '../../ui/card';
 import { BackLink, PageHeader } from '../../ui/page-header';
 import { Row, RowChevron } from '../../ui/row';
 
 const CHECKS = [
-  { to: '/library/duplicates', title: 'duplicates.title', subtitle: 'checks.duplicates' },
-  { to: '/library/quality', title: 'quality.title', subtitle: 'checks.quality' },
-  { to: '/library/slipping', title: 'problems.title', subtitle: 'checks.slipping' },
-] as const satisfies readonly { to: string; title: MessageKey; subtitle: MessageKey }[];
+  {
+    to: '/library/duplicates',
+    title: 'duplicates.title',
+    subtitle: 'checks.duplicates',
+    Icon: Copy,
+  },
+  { to: '/library/quality', title: 'quality.title', subtitle: 'checks.quality', Icon: ListChecks },
+  {
+    to: '/library/slipping',
+    title: 'problems.title',
+    subtitle: 'checks.slipping',
+    Icon: RotateCcw,
+  },
+] as const satisfies readonly {
+  to: string;
+  title: MessageKey;
+  subtitle: MessageKey;
+  Icon: typeof Copy;
+}[];
 
 /**
  * The three checks, each with one line on what it looks for.
@@ -34,23 +49,30 @@ export function LibraryChecksScreen() {
           <BackLink label={t('library.title')} onClick={() => void navigate({ to: '/library' })} />
         }
       />
-      <RowGroup>
+      <div className="grid auto-rows-fr gap-12">
         {CHECKS.map((check) => (
-          <Row
-            key={check.to}
-            standalone={false}
-            title={t(check.title)}
-            subtitle={t(check.subtitle)}
-            trailing={<RowChevron />}
-            onClick={() =>
-              void navigate({
-                to: check.to,
-                state: { checksOrigin: { accountId: offline.accountId, visit: accountEpoch() } },
-              })
-            }
-          />
+          <div key={check.to} data-g="card" className="rounded-24 border">
+            <Row
+              standalone={false}
+              className="h-full min-h-96 gap-16 rounded-24 px-20"
+              leading={
+                <span className="flex size-40 shrink-0 items-center justify-center rounded-12 bg-fill-accent-quiet text-accent">
+                  <check.Icon size={20} strokeWidth={1.5} aria-hidden="true" />
+                </span>
+              }
+              title={<span className="text-17 font-semibold">{t(check.title)}</span>}
+              subtitle={<span className="text-13 leading-snug">{t(check.subtitle)}</span>}
+              trailing={<RowChevron />}
+              onClick={() =>
+                void navigate({
+                  to: check.to,
+                  state: { checksOrigin: { accountId: offline.accountId, visit: accountEpoch() } },
+                })
+              }
+            />
+          </div>
         ))}
-      </RowGroup>
+      </div>
     </section>
   );
 }

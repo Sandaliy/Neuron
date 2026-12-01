@@ -447,7 +447,7 @@ function Deck({
           }
           leading={
             <>
-              <CollectionHandle deck={deck} disabled={readOnly} />
+              <CollectionHandle deck={deck} disabled={readOnly} expanded={expanded} />
               {deck.kind === 'folder' ? (
                 hasChildren ? (
                   <button

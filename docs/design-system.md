@@ -376,8 +376,8 @@ fill `forwards`, because something on its way out has to stay where it ended unt
   Reveal moves the prompt upward using a measured transform over `--dur-learning`, draws a divider with
   scaleX/opacity, and introduces the answer below it. Prompts and answers step down in size past 40
   and past 100 characters, so a sentence fits the card instead of scrolling inside it.
-- A Folder or Deck being dragged is drawn as the same Library row, lifted to scale 1.02 with a floating
-  shadow over `--dur-2`; the row it came from dims to 40%.
+- Grabbing a Library grip lifts the Folder or Deck at its existing size and position with a floating
+  shadow. The source stays at 40% opacity. Nearby rows settle into place on release.
 - The focus ring is instant. The halo behind it fades over `--dur-1`.
 - What hangs under an open deck arrives with the reveal. The disclosure has already turned by then, so
   the movement is the answer to it.
@@ -786,8 +786,9 @@ confirmation. They do not depend on Deck Study-skill activation or change the du
 
 Grammar has its own bordered secondary surface, compact disclosure and inline Deck-language setup.
 The shared reveal is a short fade with 6px vertical settling. Pointer manipulation has no interpolation.
-Committed swipe removal starts immediately and retains a departing surface until its leftward exit
-finishes, independently of virtual-row unmounting. Partial gestures preserve row geometry.
+Delete buttons and a committed swipe fade the live Note row in place before its slot closes. A Note
+stays hidden during the write even when a browse response arrives with older data. Partial gestures
+preserve row geometry. Note deletion confirmations let touches through and expire on their own timer.
 
 Note participation appears as a Studying/Known badge in a bordered section. Card readiness is separate
 card availability, not a persisted Note status. Mark as known preserves schedules; Return to study
