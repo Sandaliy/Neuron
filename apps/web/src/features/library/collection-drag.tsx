@@ -10,24 +10,47 @@ import {
   useSensors,
 } from '@dnd-kit/core';
 import { ChevronRight, GripVertical, MoreHorizontal } from 'lucide-react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import type { DeckNode } from '@neuron/shared';
 
 import { useTranslate } from '../../i18n/locale';
 import { describe } from '../../lib/api';
+import { cssDuration } from '../../lib/css-duration';
 import { findDeck, moveProblem } from '../../lib/decks';
+import { motionIsReduced } from '../../preferences/motion';
 import { CollectionIcon, collectionSurface } from '../../ui/collection';
 import { Row } from '../../ui/row';
 import { useToast } from '../../ui/toast';
 
 import type { useDeckActions } from '../../lib/decks';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 interface DropTarget {
   readonly parentId: string | null;
   readonly beforeId: string | null;
   readonly invalid?: boolean;
+}
+
+interface Position {
+  readonly x: number;
+  readonly y: number;
+}
+
+function positionOf(row: HTMLElement): Position {
+  const bounds = row.getBoundingClientRect();
+  return { x: bounds.left + window.scrollX, y: bounds.top + window.scrollY };
+}
+
+function settleRow(row: HTMLElement, from: Position, to: Position, drag: boolean) {
+  const dx = from.x - to.x;
+  const dy = from.y - to.y;
+  if ((!dx && !dy) || Math.abs(dx) > (drag ? 160 : 40) || Math.abs(dy) > (drag ? 192 : 96)) return;
+  const style = getComputedStyle(row);
+  row.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], {
+    duration: cssDuration(style.getPropertyValue('--dur-2'), 160),
+    easing: style.getPropertyValue('--ease-enter').trim(),
+  });
 }
 
 export function CollectionDrag({
@@ -41,38 +64,28 @@ export function CollectionDrag({
   readonly actions: ReturnType<typeof useDeckActions>;
   readonly readOnly?: boolean;
 }) {
-  const [active, setActive] = useState<string>();
-  const positions = useRef(new Map<string, { x: number; y: number }>());
-  const placed = useRef<string | undefined>(undefined);
+  const [active, setActive] = useState<{ id: string; expanded: boolean }>();
+  const preview = useRef<HTMLDivElement>(null);
+  const positions = useRef(new Map<string, Position>());
+  const placed = useRef<{ id: string; position: Position } | undefined>(undefined);
   useLayoutEffect(() => {
-    const next = new Map<string, { x: number; y: number }>();
-    const reduced =
-      document.documentElement.dataset['motion'] === 'reduce' ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const next = new Map<string, Position>();
+    const reduced = motionIsReduced();
     for (const row of document.querySelectorAll<HTMLElement>('[data-collection-id]')) {
       const id = row.dataset['collectionId']!;
-      const bounds = row.getBoundingClientRect();
-      const point = { x: bounds.left + window.scrollX, y: bounds.top + window.scrollY };
-      const previous = positions.current.get(id);
+      const point = positionOf(row);
+      const landing = placed.current?.id === id ? placed.current : undefined;
+      const previous = landing?.position ?? positions.current.get(id);
       next.set(id, point);
-      if (!readOnly && !reduced && previous && id !== placed.current) {
-        const dx = previous.x - point.x;
-        const dy = previous.y - point.y;
-        if ((dx || dy) && Math.abs(dx) <= 40 && Math.abs(dy) <= 96) {
-          const style = getComputedStyle(row);
-          row.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], {
-            duration: parseFloat(style.getPropertyValue('--dur-2')),
-            easing: style.getPropertyValue('--ease-enter').trim(),
-          });
-        }
-      }
+      if (!readOnly && !reduced && previous) settleRow(row, previous, point, !!landing);
     }
     positions.current = next;
     placed.current = undefined;
   }, [tree, readOnly]);
-  const lastOver = useRef<DropTarget | undefined>(undefined);
   const releaseTarget = useRef<DropTarget | null | undefined>(undefined);
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  // The grip has no tap action. Taking hold at pointerdown keeps the first
+  // movement in the drag instead of spending it activating the sensor.
+  const sensors = useSensors(useSensor(PointerSensor));
   const toast = useToast();
   const t = useTranslate();
 
@@ -84,80 +97,61 @@ export function CollectionDrag({
       const marker = document
         .elementFromPoint(event.clientX, event.clientY)
         ?.closest<HTMLElement>('[data-drop-target]')?.dataset['dropTarget'];
-      const target = marker ? dropTargetFromId(tree, active, marker) : undefined;
-      if (event.type === 'pointerup') releaseTarget.current = target ?? null;
-      else lastOver.current = target;
+      releaseTarget.current = marker ? (dropTargetFromId(tree, active.id, marker) ?? null) : null;
     };
-    document.addEventListener('pointermove', hitTest, true);
     document.addEventListener('pointerup', hitTest, true);
-    return () => {
-      document.removeEventListener('pointermove', hitTest, true);
-      document.removeEventListener('pointerup', hitTest, true);
-    };
+    return () => document.removeEventListener('pointerup', hitTest, true);
   }, [active, tree]);
+
+  function settleBack(id: string) {
+    const visible = preview.current;
+    const row = document.querySelector<HTMLElement>(`[data-collection-id="${CSS.escape(id)}"]`);
+    if (visible && row && !motionIsReduced())
+      settleRow(row, positionOf(visible), positionOf(row), true);
+  }
+
+  const activeDeck = active && !readOnly ? findDeck(tree, active.id) : undefined;
 
   return (
     <DndContext
       sensors={readOnly ? [] : sensors}
       collisionDetection={pointerWithin}
       onDragStart={({ active }) => {
-        lastOver.current = undefined;
         releaseTarget.current = undefined;
-        setActive(String(active.id));
+        setActive({ id: String(active.id), expanded: active.data.current?.['expanded'] === true });
       }}
-      onDragOver={({ over }) => {
-        const target = over?.data.current;
-        if (isDropTarget(target)) lastOver.current = target;
-      }}
-      onDragMove={({ active, over, delta, activatorEvent }) => {
-        const target = over?.data.current;
-        if (isDropTarget(target)) {
-          lastOver.current = target;
-        }
-        // WebKit can omit `over` for a pointer released over a newly mounted
-        // marker. Hit-test the marker from the sensor's delta so the same
-        // semantic target still produces one atomic move.
-        const pointer = activatorEvent as MouseEvent | TouchEvent | undefined;
-        if (pointer && 'clientX' in pointer && typeof pointer.clientX === 'number') {
-          const element = document
-            .elementFromPoint(pointer.clientX + delta.x, pointer.clientY + delta.y)
-            ?.closest<HTMLElement>('[data-drop-target]');
-          const marker = element?.dataset['dropTarget'];
-          const hit = marker ? dropTargetFromId(tree, String(active.id), marker) : undefined;
-          if (hit) lastOver.current = hit;
-        }
-      }}
-      onDragCancel={() => {
-        lastOver.current = undefined;
+      onDragCancel={({ active }) => {
+        settleBack(String(active.id));
         releaseTarget.current = undefined;
         setActive(undefined);
       }}
       onDragEnd={({ active, over }) => {
+        const id = String(active.id);
         setActive(undefined);
         if (readOnly) return;
-        placed.current = String(active.id);
         const target =
           releaseTarget.current !== undefined
             ? releaseTarget.current
-            : (lastOver.current ??
-              (isDropTarget(over?.data.current) ? over.data.current : undefined) ??
-              dropTargetFromId(tree, String(active.id), String(over?.id ?? '')));
-        lastOver.current = undefined;
+            : dropTargetFromId(tree, id, String(over?.id ?? ''));
         releaseTarget.current = undefined;
-        if (!target || target['invalid']) return;
+        if (!target || target.invalid) {
+          settleBack(id);
+          return;
+        }
+        if (preview.current) placed.current = { id, position: positionOf(preview.current) };
         void actions.move
           .mutateAsync({
-            id: String(active.id),
-            parentId: target['parentId'] as string | null,
-            beforeId: target['beforeId'] as string | null,
+            id,
+            parentId: target.parentId,
+            beforeId: target.beforeId,
           })
           .catch((error) => toast.show(t(describe(error).key, describe(error).values), 'danger'));
       }}
     >
       {children}
       <DragOverlay dropAnimation={null} className="pointer-events-none">
-        {active && !readOnly && findDeck(tree, active) && (
-          <CollectionPreview deck={findDeck(tree, active)!} />
+        {activeDeck && (
+          <CollectionPreview deck={activeDeck} expanded={active!.expanded} preview={preview} />
         )}
       </DragOverlay>
     </DndContext>
@@ -187,36 +181,33 @@ function dropTargetFromId(
   };
 }
 
-function isDropTarget(value: unknown): value is DropTarget {
-  if (typeof value !== 'object' || value === null) return false;
-  const target = value as { parentId?: unknown; beforeId?: unknown };
-  return (
-    (target.parentId === null || typeof target.parentId === 'string') &&
-    (target.beforeId === null || typeof target.beforeId === 'string')
-  );
-}
-
 export function CollectionHandle({
   deck,
   disabled = false,
+  expanded,
 }: {
   readonly deck: DeckNode;
   readonly disabled?: boolean;
+  readonly expanded: boolean;
 }) {
   const t = useTranslate();
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
     id: deck.id,
     disabled,
+    data: { expanded },
   });
+  const setHandle = useCallback(
+    (node: HTMLSpanElement | null) =>
+      setNodeRef(node?.closest<HTMLElement>('[data-collection-row]') ?? null),
+    [setNodeRef],
+  );
   return (
-    <span
-      data-dragging={isDragging}
-      ref={(node) => setNodeRef(node?.closest<HTMLElement>('[data-collection-row]') ?? null)}
-    >
+    <span data-dragging={isDragging} ref={setHandle}>
       <button
         disabled={disabled}
         ref={setActivatorNodeRef}
         type="button"
+        data-tone="text"
         {...attributes}
         {...listeners}
         aria-label={t('library.drag', { name: deck.name })}
@@ -290,11 +281,25 @@ function deckCount(folder: DeckNode): number {
  * surface, type and furniture, with nothing interactive in it, and lets the
  * stylesheet lift it.
  */
-function CollectionPreview({ deck }: { readonly deck: DeckNode }) {
+function CollectionPreview({
+  deck,
+  expanded,
+  preview,
+}: {
+  readonly deck: DeckNode;
+  readonly expanded: boolean;
+  readonly preview: Ref<HTMLDivElement>;
+}) {
   const t = useTranslate();
   const folder = deck.kind === 'folder';
   return (
-    <div data-collection-preview="" className="pointer-events-none w-full">
+    <div
+      ref={preview}
+      data-collection-preview=""
+      aria-hidden="true"
+      inert
+      className="pointer-events-none w-full"
+    >
       <Row
         standalone={false}
         className={`${collectionSurface(deck.kind)} ${folder ? 'min-h-96 py-12' : 'min-h-72 py-8'} gap-4 px-8`}
@@ -334,7 +339,11 @@ function CollectionPreview({ deck }: { readonly deck: DeckNode }) {
             </span>
             {folder && deck.children.length > 0 ? (
               <span className="flex min-h-44 w-56 shrink-0 items-center justify-center gap-4 text-secondary">
-                <ChevronRight size={12} aria-hidden="true" />
+                <ChevronRight
+                  size={12}
+                  aria-hidden="true"
+                  className={expanded ? 'rotate-90' : ''}
+                />
                 <CollectionIcon kind="folder" />
               </span>
             ) : (

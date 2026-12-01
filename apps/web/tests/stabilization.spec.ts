@@ -670,11 +670,14 @@ test('a committed touch gesture deletes on release', async ({ page, browserName 
     route.fulfill({ json: { items: notes.filter((note) => !removed.has(note.id)) } }),
   );
   let deleted = 0;
-  await page.route(`**/api/notes/${notes[0]!.id}`, (route) => {
-    deleted += 1;
-    removed.add(notes[0]!.id);
-    return route.fulfill({ json: { deleted: true } });
-  });
+  await page.route(
+    (url) => [notes[0]!.id, notes[1]!.id].some((id) => url.pathname === `/api/notes/${id}`),
+    (route) => {
+      deleted += 1;
+      removed.add(new URL(route.request().url()).pathname.split('/').at(-1)!);
+      return route.fulfill({ json: { deleted: true } });
+    },
+  );
   await page.goto(`/notes?deckId=${deck.id}`);
   const row = page.getByRole('button', { name: /Question 1 Answer 1/ }).first();
   if (browserName === 'chromium') {
@@ -695,15 +698,31 @@ test('a committed touch gesture deletes on release', async ({ page, browserName 
       });
     }
     await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(row).toHaveCount(0);
+    const next = page.getByRole('button', { name: /Question 2 Answer 2/ }).first();
+    const direct = page
+      .locator('.neu-swipe')
+      .filter({ has: next })
+      .getByRole('button', { name: 'Delete' });
+    await direct.scrollIntoViewIfNeeded();
+    const target = (await direct.boundingBox())!;
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: target.x + target.width / 2, y: target.y + target.height / 2 }],
+    });
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(next).toHaveCount(0);
     await session.detach();
   } else {
     await row.dispatchEvent('pointerdown', { pointerType: 'touch', clientX: 330, clientY: 150 });
     await row.dispatchEvent('pointermove', { pointerType: 'touch', clientX: 90, clientY: 151 });
     await row.dispatchEvent('pointerup', { pointerType: 'touch', clientX: 90, clientY: 151 });
   }
-  await expect.poll(() => deleted).toBe(1);
+  await expect.poll(() => deleted).toBe(browserName === 'chromium' ? 2 : 1);
   await expect(row).toHaveCount(0);
-  await expect(page.locator('[data-direct-delete]')).toHaveCount(9);
+  await expect(page.locator('[data-direct-delete]')).toHaveCount(
+    browserName === 'chromium' ? 8 : 9,
+  );
 });
 
 test('handle drag places a child at the exact root insertion point in one request', async ({
@@ -860,6 +879,7 @@ test('touch handle drag keeps the exact insertion target', async ({ page }) => {
   await expect(
     page.locator('[data-disclosure-open="true"][data-moving="false"]').filter({ has: handle }),
   ).toBeVisible();
+  const source = (await page.locator(`[data-collection-id="${deck.id}"]`).boundingBox())!;
   const start = (await handle.boundingBox())!;
   await handle.dispatchEvent('pointerdown', {
     pointerId: 1,
@@ -886,6 +906,9 @@ test('touch handle drag keeps the exact insertion target', async ({ page }) => {
     },
     { x: start.x + 30, y: start.y + 22 },
   );
+  const preview = page.locator('[data-collection-preview]');
+  await expect(preview).toBeVisible();
+  await expect.poll(async () => (await preview.boundingBox())!.x).toBeCloseTo(source.x + 8, 0);
   const target = page.locator(`[data-drop-target="before:${other.id}"]`);
   await expect(target).toBeVisible();
   const end = (await target.boundingBox())!;
@@ -970,4 +993,45 @@ test('partial swipe, reversal, cancel and failed commit preserve row geometry', 
   await expect.poll(() => attempts).toBe(1);
   await expect(row).toBeVisible();
   await expect.poll(async () => Math.round((await row.boundingBox())!.x)).toBe(Math.round(start.x));
+});
+
+test('a stale search response cannot put a Note back during deletion', async ({ page }) => {
+  await usePreferences(page, { locale: 'en', theme: 'dark' });
+  await useFixtures(page, { decks: [deck], notes });
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let writes = 0;
+  let deleted = false;
+  await page.route('**/api/notes?**', (route) => {
+    const search = new URL(route.request().url()).searchParams.get('search');
+    const items = deleted ? notes.slice(1) : notes;
+    const extra = {
+      ...notes[0]!,
+      id: id(90),
+      fields: { front: 'Question extra', back: 'Answer extra' },
+    };
+    return route.fulfill({ json: { items: search ? [extra, ...items] : items } });
+  });
+  await page.route(`**/api/notes/${notes[0]!.id}`, async (route) => {
+    writes++;
+    await held;
+    deleted = true;
+    return route.fulfill({ json: { deleted: true } });
+  });
+  await page.goto(`/notes?deckId=${deck.id}`);
+  const row = page.getByRole('button', { name: /Question 1 Answer 1/ });
+  await page
+    .locator('.neu-swipe')
+    .filter({ has: row })
+    .getByRole('button', { name: 'Delete' })
+    .click();
+  await expect.poll(() => writes).toBe(1);
+  await expect(row).toHaveCount(0);
+  await page.getByRole('searchbox').fill('Question');
+  await expect(page.getByRole('button', { name: /Question extra Answer extra/ })).toBeVisible();
+  await expect(row).toHaveCount(0);
+  release();
+  await expect(page.getByText('Note moved to Deleted', { exact: true })).toBeVisible();
+  await expect(row).toHaveCount(0);
+  expect(writes).toBe(1);
 });

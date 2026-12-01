@@ -2,103 +2,67 @@ import { Trash2 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 
 import { cssDuration } from '../lib/css-duration';
+import { BACKGROUND_EVENT } from '../lib/interactions';
 import { motionIsReduced } from '../preferences/motion';
 
-import type { PointerEvent, ReactNode } from 'react';
+import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 
 const REVEAL = 64;
 const SLOP = 8;
 
-function commitDistance(width: number): number {
-  return Math.min(200, Math.max(128, width * 0.5));
+interface Gesture {
+  readonly events: AbortController;
+  readonly x: number;
+  readonly y: number;
+  readonly origin: number;
+  readonly width: number;
+  readonly threshold: number;
+  offset: number;
+  dragging: boolean;
 }
 
-function iconTransform(distance: number): string {
-  // Keep the icon centered in a narrow reveal, then let it trail the row.
-  const x = distance <= REVEAL ? (REVEAL - distance) / 2 : (REVEAL - distance) * 0.28;
-  return `translateX(${x}px)`;
+function offsetOf(surface: HTMLDivElement): number {
+  if (!surface.style.transform) return 0;
+  const transform = getComputedStyle(surface).transform;
+  return transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m41;
 }
 
-function animateDeparture(row: HTMLDivElement, offset: number): void {
-  if (motionIsReduced()) return;
-  // The optimistic write can unmount the virtual row immediately. Carry its
-  // clip and action with it so the next row can take its place underneath.
-  const bounds = row.getBoundingClientRect();
-  const style = getComputedStyle(row);
-  const duration = cssDuration(style.getPropertyValue('--dur-2'), 160);
-  const easing = style.getPropertyValue('--ease-enter').trim() || 'ease-out';
-  const ghost = row.cloneNode(true) as HTMLDivElement;
-  ghost.setAttribute('aria-hidden', 'true');
-  ghost.inert = true;
-  delete ghost.dataset['swipeDragging'];
-  ghost.dataset['swipeDeparture'] = '';
-  Object.assign(ghost.style, {
-    position: 'absolute',
-    left: `${bounds.left + window.scrollX}px`,
-    top: `${bounds.top + window.scrollY}px`,
-    width: `${bounds.width}px`,
-    height: `${bounds.height}px`,
-    clipPath: style.clipPath,
-    pointerEvents: 'none',
-    zIndex: '5',
-  });
-  document.body.append(ghost);
-  ghost.lastElementChild?.animate(
-    [{ transform: `translateX(${offset}px)` }, { transform: `translateX(${-bounds.width}px)` }],
-    { duration, easing, fill: 'both' },
-  );
-  ghost
-    .querySelector('.neu-swipe-icon')
-    ?.animate([{ transform: iconTransform(-offset) }, { transform: iconTransform(bounds.width) }], {
-      duration,
-      easing,
-      fill: 'both',
-    });
-  const animation = ghost.animate([{ opacity: 1 }, { opacity: 1, offset: 0.24 }, { opacity: 0 }], {
-    duration,
-    fill: 'both',
-  });
-  animation.onfinish = animation.oncancel = () => ghost.remove();
-}
-
-/** A horizontal gesture owns the pointer only after direction is established. */
+/** Live row tracking and one in-list exit for either Delete control or a full swipe. */
 export function SwipeDelete({
   children,
   label,
   disabled,
   open,
+  showDirect,
   onOpen,
   onDelete,
+  onUnavailable,
 }: {
   readonly children: ReactNode;
   readonly label: string;
   readonly disabled: boolean;
   readonly open: boolean;
+  readonly showDirect: boolean;
   readonly onOpen: (open: boolean) => void;
-  readonly onDelete: () => void | Promise<void>;
+  readonly onDelete: (exited: Promise<void>) => Promise<boolean>;
+  readonly onUnavailable: () => void;
 }) {
-  const gesture = useRef<{
-    pointerId: number;
-    x: number;
-    y: number;
-    origin: number;
-    offset: number;
-    wasOpen: boolean;
-    horizontal: boolean;
-    width: number;
-  } | null>(null);
+  const gesture = useRef<Gesture | null>(null);
   const suppress = useRef(false);
   const root = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLDivElement>(null);
   const icon = useRef<HTMLSpanElement>(null);
-  const [committing, setCommitting] = useState(false);
+  const departure = useRef<Animation | null>(null);
+  const committing = useRef(false);
+  const [leaving, setLeaving] = useState(false);
 
   function paint(x: number, dragging = false, armed = false) {
     const row = root.current;
     if (!row || !surface.current || !icon.current) return;
     const distance = -x;
-    surface.current.style.transform = x === 0 ? '' : `translateX(${x}px)`;
-    icon.current.style.transform = iconTransform(distance);
+    const iconX = (REVEAL - distance) * (distance <= REVEAL ? 0.5 : 0.28);
+    surface.current.style.transform = `translateX(${x}px)`;
+    icon.current.style.transform = `translateX(${iconX}px)`;
     icon.current.style.opacity = String(Math.max(0, Math.min(1, (distance - 14) / 34)));
     if (row.dataset['swipeActive'] !== String(x < 0)) row.dataset['swipeActive'] = String(x < 0);
     if (row.dataset['swipeDragging'] !== String(dragging))
@@ -106,117 +70,167 @@ export function SwipeDelete({
     if (row.dataset['swipeArmed'] !== String(armed)) row.dataset['swipeArmed'] = String(armed);
   }
 
-  function visibleOffset(): number {
-    const transform = surface.current && getComputedStyle(surface.current).transform;
-    return transform && transform !== 'none' ? new DOMMatrixReadOnly(transform).m41 : 0;
-  }
-
   useLayoutEffect(() => {
     if (disabled) {
+      gesture.current?.events.abort();
       gesture.current = null;
-      suppress.current = false;
     }
-    if (!gesture.current && !committing) paint(!disabled && open ? -REVEAL : 0);
-  }, [open, disabled, committing]);
+    if (!gesture.current && !committing.current) paint(!disabled && open ? -REVEAL : 0);
+  }, [open, disabled]);
 
-  function handleDown(event: PointerEvent<HTMLDivElement>) {
+  useLayoutEffect(
+    () => () => {
+      gesture.current?.events.abort();
+      departure.current?.cancel();
+    },
+    [],
+  );
+
+  async function remove(offset?: number) {
+    const row = root.current;
+    const foreground = surface.current;
+    if (!row || !foreground || disabled || committing.current) return;
+    committing.current = true;
+    setLeaving(true);
+    const x = offset ?? offsetOf(foreground);
+    let exited = Promise.resolve();
+    if (!motionIsReduced()) {
+      const style = getComputedStyle(row);
+      // The row keeps its slot until this fade completes. A body-level copy can
+      // outlive the row and its clip while the virtual list compacts underneath.
+      const exit = row.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: cssDuration(style.getPropertyValue('--dur-2'), 160),
+        easing: style.getPropertyValue('--ease-exit').trim() || 'ease-out',
+        fill: 'forwards',
+      });
+      departure.current = exit;
+      const background = () => exit.finish();
+      window.addEventListener(BACKGROUND_EVENT, background, { once: true });
+      exited = exit.finished.then(
+        () => window.removeEventListener(BACKGROUND_EVENT, background),
+        () => window.removeEventListener(BACKGROUND_EVENT, background),
+      );
+      if (x < 0) paint(Math.max(-row.clientWidth, x - 36));
+    }
+    if (await onDelete(exited)) return;
+    departure.current?.cancel();
+    departure.current = null;
+    committing.current = false;
+    setLeaving(false);
+    paint(0);
+  }
+
+  function handleDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (
       disabled ||
-      committing ||
-      gesture.current ||
+      committing.current ||
       event.button !== 0 ||
       (event.isTrusted && !event.isPrimary)
     )
       return;
+    gesture.current?.events.abort();
+    gesture.current = null;
     suppress.current = false;
-    if ((event.target as Element).closest('[data-swipe-action]')) return;
-    gesture.current = {
-      pointerId: event.pointerId,
+    const foreground = surface.current;
+    if (!foreground) return;
+    const deleteTarget = (event.target as Element).closest<HTMLButtonElement>(
+      'button[data-direct-delete], button[data-swipe-action]',
+    );
+    const row = event.currentTarget;
+    const pointerId = event.pointerId;
+    const origin = offsetOf(foreground);
+    const width = row.clientWidth;
+    const events = new AbortController();
+    const g: Gesture = {
+      events,
       x: event.clientX,
       y: event.clientY,
-      origin: 0,
-      offset: 0,
-      wasOpen: open,
-      horizontal: false,
-      width: 0,
+      origin,
+      offset: origin,
+      width,
+      threshold: Math.min(200, Math.max(128, width * 0.5)),
+      dragging: false,
     };
+    gesture.current = g;
+    if (origin < 0) paint(origin, true);
     if (!open) onOpen(false);
-  }
 
-  function handleMove(event: PointerEvent<HTMLDivElement>) {
-    const g = gesture.current;
-    if (!g || g.pointerId !== event.pointerId) return;
-    const dx = event.clientX - g.x;
-    const dy = event.clientY - g.y;
-    if (!g.horizontal) {
-      if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > SLOP) {
-        gesture.current = null;
+    const stop = () => {
+      events.abort();
+      gesture.current = null;
+    };
+    const cancel = () => {
+      stop();
+      paint(open ? -REVEAL : 0);
+    };
+    const cancelPointer = (next: PointerEvent) => {
+      if (next.pointerId === pointerId) cancel();
+    };
+    const move = (next: PointerEvent) => {
+      if (next.pointerId !== pointerId) return;
+      const dx = next.clientX - g.x;
+      const dy = next.clientY - g.y;
+      if (!g.dragging) {
+        if (Math.abs(dy) > SLOP && Math.abs(dy) > Math.abs(dx)) return cancel();
+        if (Math.abs(dx) < SLOP || Math.abs(dx) < Math.abs(dy) * 1.3) return;
+        g.dragging = true;
+        suppress.current = true;
+        if (next.isTrusted && next.pointerType === 'mouse') row.setPointerCapture(pointerId);
+      }
+      g.offset = Math.max(-g.width, Math.min(0, g.origin + dx));
+      paint(g.offset, true, -g.offset >= g.threshold);
+    };
+    const up = (next: PointerEvent) => {
+      if (next.pointerId !== pointerId) return;
+      stop();
+      if (!g.dragging) {
+        paint(open ? -REVEAL : 0);
+        // A browser may omit the synthesized click after a preceding swipe.
+        // A touch released within the same Delete target still counts as a tap.
+        if (
+          next.isTrusted &&
+          next.pointerType === 'touch' &&
+          deleteTarget &&
+          !deleteTarget.disabled &&
+          Math.hypot(next.clientX - g.x, next.clientY - g.y) < SLOP &&
+          deleteTarget.contains(document.elementFromPoint(next.clientX, next.clientY))
+        ) {
+          suppress.current = true;
+          void remove(g.origin);
+        }
         return;
       }
-      if (Math.abs(dx) < SLOP || Math.abs(dx) < Math.abs(dy) * 1.3) return;
-      g.horizontal = true;
-      // Re-grabbing a settling row starts at the displayed offset.
-      g.origin = visibleOffset();
-      g.width = event.currentTarget.clientWidth;
-      suppress.current = true;
-      if (event.isTrusted) event.currentTarget.setPointerCapture(event.pointerId);
-    }
-    g.offset = Math.max(-g.width, Math.min(0, g.origin + dx));
-    paint(g.offset, true, -g.offset >= commitDistance(g.width));
-  }
-
-  function handleCancel(event: PointerEvent<HTMLDivElement>) {
-    const g = gesture.current;
-    if (!g || g.pointerId !== event.pointerId) return;
-    gesture.current = null;
-    if (g.horizontal) paint(g.wasOpen ? -REVEAL : 0);
-  }
-
-  function remove(offset: number, width: number) {
-    if (!root.current || committing) return;
-    paint(offset, true, true);
-    animateDeparture(root.current, offset);
-    setCommitting(true);
-    paint(-width);
-    const reset = () => setCommitting(false);
-    void Promise.resolve(onDelete()).then(reset, reset);
-  }
-
-  function handleUp(event: PointerEvent<HTMLDivElement>) {
-    const g = gesture.current;
-    if (!g || g.pointerId !== event.pointerId) return;
-    gesture.current = null;
-    if (!g.horizontal) return;
-    if (-g.offset >= commitDistance(g.width)) {
-      remove(g.offset, g.width);
-      return;
-    }
-    const reveal = g.offset < -REVEAL / 2;
-    onOpen(reveal);
-    paint(reveal ? -REVEAL : 0);
+      if (-g.offset >= g.threshold) {
+        void remove(g.offset);
+        return;
+      }
+      const reveal = g.offset < -REVEAL / 2;
+      paint(reveal ? -REVEAL : 0);
+      onOpen(reveal);
+    };
+    // Keep the touch browser's original capture. The handlers still receive
+    // events when the moving surface leaves the original hit target.
+    const options = { capture: true, passive: true, signal: events.signal };
+    window.addEventListener('pointermove', move, options);
+    window.addEventListener('pointerup', up, options);
+    window.addEventListener('pointercancel', cancelPointer, options);
+    window.addEventListener('lostpointercapture', cancelPointer, options);
+    window.addEventListener('blur', cancel, options);
+    window.addEventListener(BACKGROUND_EVENT, cancel, options);
   }
 
   return (
     <div
       ref={root}
       className="neu-swipe relative select-none overflow-hidden"
-      data-swipe-committing={committing || undefined}
-      inert={committing}
-      style={{ touchAction: 'pan-y pinch-zoom' }}
+      inert={leaving}
+      style={{ touchAction: 'pan-y' }}
       onPointerDown={handleDown}
-      onPointerMove={handleMove}
-      onPointerUp={handleUp}
-      onPointerCancel={handleCancel}
-      onLostPointerCapture={(event) => {
-        // Touch first captures on the pressed child. Moving capture to the
-        // row also bubbles a loss event from that child.
-        if (event.target === event.currentTarget) handleCancel(event);
-      }}
-      onPointerLeave={(event) => {
-        if (event.pointerType === 'mouse' && !gesture.current?.horizontal) handleCancel(event);
-      }}
       onClickCapture={(event) => {
-        if (!suppress.current || event.detail === 0) return;
+        const pointerClick =
+          event.detail !== 0 ||
+          ('pointerType' in event.nativeEvent && event.nativeEvent.pointerType !== '');
+        if (!committing.current && (!suppress.current || !pointerClick)) return;
         suppress.current = false;
         event.preventDefault();
         event.stopPropagation();
@@ -228,9 +242,9 @@ export function SwipeDelete({
         aria-label={label}
         aria-hidden={!open || disabled}
         tabIndex={open && !disabled ? 0 : -1}
-        disabled={!open || disabled || committing}
+        disabled={!open || disabled || leaving}
         className="absolute inset-0 flex items-center justify-end text-on-accent disabled:pointer-events-none"
-        onClick={() => remove(visibleOffset(), root.current!.clientWidth)}
+        onClick={() => void remove()}
       >
         <span
           ref={icon}
@@ -242,6 +256,20 @@ export function SwipeDelete({
       </button>
       <div ref={surface} className="neu-swipe-surface relative flex bg-base hover:bg-raised">
         {children}
+        {showDirect && (
+          <button
+            type="button"
+            aria-label={label}
+            data-direct-delete=""
+            data-tone="text"
+            aria-disabled={disabled || undefined}
+            title={label}
+            className="flex size-44 shrink-0 items-center justify-center self-center rounded-12 text-tertiary hover:text-error active:bg-fill-error-quiet"
+            onClick={() => (disabled ? onUnavailable() : void remove())}
+          >
+            <Trash2 size={16} aria-hidden="true" className="pointer-events-none" />
+          </button>
+        )}
       </div>
     </div>
   );

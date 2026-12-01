@@ -26,7 +26,7 @@ export function DeletedRows<T extends { readonly id: string }>({
   const virtual = useWindowVirtualizer({
     count: rows.length,
     enabled: windowed,
-    estimateSize: () => 180,
+    estimateSize: () => 128,
     overscan: 5,
     scrollMargin: offset,
     getItemKey,

@@ -10,7 +10,7 @@ import { useDeckActions } from '../../lib/decks';
 import { useNoteActions } from '../../lib/notes';
 import { useDeletedDecks, useDeletedNotes } from '../../lib/recovery';
 import { Button } from '../../ui/button';
-import { CollectionIcon, collectionSurface } from '../../ui/collection';
+import { CollectionIcon } from '../../ui/collection';
 import { Disclosure } from '../../ui/disclosure';
 import { Input } from '../../ui/input';
 import { PageHeader } from '../../ui/page-header';
@@ -41,6 +41,9 @@ interface Browse {
   readonly sort: DeletedSort;
 }
 const EMPTY_ROWS: never[] = [];
+const RECOVERY_CARD = 'flex min-w-0 flex-col rounded-18 border px-12 pt-8 pb-4';
+const RECOVERY_ACTIONS =
+  'flex flex-wrap items-center justify-between gap-x-12 border-t border-subtle';
 
 /** A separate recovery surface: live library and browse never request tombstones. */
 export function DeletedScreen() {
@@ -242,11 +245,11 @@ function DeletedDeckList({
                 className={deck.depth ? 'border-l border-subtle pl-12' : ''}
                 style={{ marginLeft: Math.min(deck.depth, 3) * 12 }}
               >
-                <div className="flex min-w-0 flex-col gap-8">
+                <div data-g="card" className={RECOVERY_CARD}>
                   <div className={deck.context ? 'opacity-60' : ''}>
                     <Row
                       standalone={false}
-                      className={`${collectionSurface(deck.kind)} min-h-72 ${deck.kind === 'folder' ? 'py-12' : 'py-8'} gap-4 px-8`}
+                      className="min-h-56 gap-8 px-0 py-4"
                       title={
                         <span
                           className={`block whitespace-normal break-words text-17 leading-snug ${deck.kind === 'folder' ? 'font-semibold' : ''}`}
@@ -291,9 +294,9 @@ function DeletedDeckList({
                     />
                   </div>
                   {!deck.context && (
-                    <div className="flex flex-wrap gap-8 px-12">
+                    <div className={RECOVERY_ACTIONS}>
                       <Button
-                        variant="quiet"
+                        variant="text"
                         busy={actions.restore.isPending && actions.restore.variables === deck.id}
                         disabled={deck.parentDeleted || awaitingRefresh || !!deleted.error}
                         onClick={() => void restore(deck)}
@@ -306,10 +309,10 @@ function DeletedDeckList({
                     </div>
                   )}
                   {!deck.context && deck.parentDeleted && (
-                    <p className="px-16 text-12 text-secondary">{t('deleted.parentRequired')}</p>
+                    <p className="pb-8 text-12 text-secondary">{t('deleted.parentRequired')}</p>
                   )}
                   {!!error && (
-                    <p role="alert" className="px-16 text-12 text-error">
+                    <p role="alert" className="pb-8 text-12 text-error">
                       {t(describe(error).key, describe(error).values)}
                     </p>
                   )}
@@ -424,20 +427,32 @@ const DeletedNoteRow = memo(function DeletedNoteRow({
         }),
     [note.noteType, note.fields],
   );
+  const summary = (
+    <span className="flex min-w-0 flex-col gap-4 py-4">
+      <span className="whitespace-pre-wrap break-words text-15 font-semibold text-primary">
+        {note.title}
+      </span>
+      {typeof meaning === 'string' && (
+        <span className="whitespace-pre-wrap break-words text-14 text-secondary">{meaning}</span>
+      )}
+      <span className="break-words text-12 text-tertiary">
+        {note.location || t('deleted.unknownDeck')}
+      </span>
+    </span>
+  );
   return (
-    <div className="flex min-w-0 flex-col gap-12 rounded-12 border border-subtle bg-card p-12">
-      <div className="flex min-w-0 flex-col gap-4">
-        <p className="whitespace-pre-wrap break-words text-15 text-primary">{note.title}</p>
-        {typeof meaning === 'string' && (
-          <p className="whitespace-pre-wrap break-words text-14 text-secondary">{meaning}</p>
-        )}
-        <p className="break-words text-12 text-secondary">
-          {note.location || t('deleted.unknownDeck')}
-        </p>
-      </div>
-      {fields.length > 0 && (
-        <Disclosure title={t('deleted.inspect')} quiet>
-          <div className="flex flex-col gap-12">
+    <div data-g="card" className={RECOVERY_CARD}>
+      {fields.length > 0 ? (
+        <Disclosure
+          quiet
+          title={
+            <>
+              <span className="sr-only">{t('deleted.inspect')} </span>
+              {summary}
+            </>
+          }
+        >
+          <div className="flex flex-col gap-12 border-t border-subtle pt-12">
             {fields.map((field) => (
               <NoteField
                 key={field.path}
@@ -448,18 +463,18 @@ const DeletedNoteRow = memo(function DeletedNoteRow({
             ))}
           </div>
         </Disclosure>
+      ) : (
+        summary
       )}
-      <div className="flex flex-wrap gap-8">
-        <Button disabled={!note.deckLive} onClick={() => void onRestore(note)}>
+      <div className={`${RECOVERY_ACTIONS} mt-4`}>
+        <Button variant="text" disabled={!note.deckLive} onClick={() => void onRestore(note)}>
           {t('deleted.restore')}
         </Button>
         <PurgeAction target="notes" id={note.id} name={termOf(note.fields)} />
       </div>
-      {!note.deckLive && (
-        <p className="px-16 pb-8 text-12 text-error">{t('deleted.deckRequired')}</p>
-      )}
+      {!note.deckLive && <p className="pb-8 text-12 text-secondary">{t('deleted.deckRequired')}</p>}
       {!!error && (
-        <p role="alert" className="px-16 pb-8 text-12 text-error">
+        <p role="alert" className="pb-8 text-12 text-error">
           {t(describe(error).key, describe(error).values)}
         </p>
       )}

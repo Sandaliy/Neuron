@@ -80,7 +80,8 @@ export function PurgeAction({
   return (
     <>
       <Button
-        variant="destructive"
+        variant="text"
+        className="text-error enabled:hover:text-error"
         onClick={() => {
           setChecked(false);
           purge.reset();
