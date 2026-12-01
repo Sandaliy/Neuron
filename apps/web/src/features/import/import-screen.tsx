@@ -272,6 +272,7 @@ function ImportEditor({
   const [deleteTarget, setDeleteTarget] = useState<ImportDraft>();
   const deleteTrigger = useRef<HTMLButtonElement>(null);
   const draftPanel = useRef<HTMLDivElement>(null);
+  const [draftsOpen, setDraftsOpen] = useState<boolean>();
   const [confirmUndo, setConfirmUndo] = useState<
     { readonly notes: number; readonly reviewedCards: number } | undefined
   >();
@@ -282,6 +283,14 @@ function ImportEditor({
   const draftActionsDisabled = switching || (stage.kind === 'importing' && !stage.failed);
   const otherDrafts = saved.filter((entry) => entry.id !== initialDraft.id);
   const savedDrafts = draft.draft.revision > 0 ? [draft.draft, ...otherDrafts] : otherDrafts;
+  const draftNeedsAttention = storageFailed || draft.status === 'failed';
+  const draftStatus = draftNeedsAttention
+    ? 'import.draftNeedsAttention'
+    : draft.status === 'saved'
+      ? 'import.draftSaved'
+      : draft.status === 'idle'
+        ? undefined
+        : 'import.draftPending';
 
   function draftLabel(entry: ImportDraft) {
     const name = findDeck(tree, entry.preparation.deck)?.name ?? t('import.draftNoDestination');
@@ -304,7 +313,11 @@ function ImportEditor({
           preparation: draft.current.current.preparation,
         };
         await onChoose(await saveImportDraft(copy));
-      } else if (await draft.persist()) await onChoose(next);
+      } else {
+        if (!(await draft.persist())) return;
+        await onChoose(next);
+      }
+      window.scrollTo(0, 0);
     } catch {
       toast.show(t('import.draftsUnavailable'));
     } finally {
@@ -323,6 +336,7 @@ function ImportEditor({
         target = draft.current.current;
       }
       await onRemove(target);
+      if (target.id === initialDraft.id) window.scrollTo(0, 0);
     } catch {
       toast.show(t('import.deleteDraftFailed'));
     } finally {
@@ -728,113 +742,7 @@ function ImportEditor({
             />
           )
         }
-        actions={
-          <Menu label={t('import.more')}>
-            <MenuItem onSelect={saveSource}>{t('import.saveSource')}</MenuItem>
-            <MenuItem disabled={draftActionsDisabled} onSelect={() => void chooseDraft()}>
-              {t('import.newDraft')}
-            </MenuItem>
-          </Menu>
-        }
       />
-
-      <div ref={draftPanel} tabIndex={-1} className="flex flex-col border-b border-subtle pb-4">
-        <div className="flex min-h-44 items-center justify-between gap-8">
-          <p role="status" className="min-w-0 py-8 text-13 text-secondary">
-            {t(
-              draft.status === 'failed'
-                ? draft.conflict
-                  ? 'import.draftConflict'
-                  : 'import.draftFailed'
-                : draft.status === 'saved'
-                  ? draft.draft.delivery
-                    ? 'import.checkpointSaved'
-                    : 'import.draftSaved'
-                  : draft.status === 'idle'
-                    ? 'import.draftAuto'
-                    : 'import.draftPending',
-            )}
-          </p>
-          <Button
-            variant="text"
-            className="shrink-0"
-            busy={draft.status === 'saving' || switching}
-            disabled={draft.status === 'idle'}
-            onClick={() => void draft.persist()}
-          >
-            {t('import.saveDraft')}
-          </Button>
-        </div>
-        {storageFailed ? (
-          <p className="pb-8 text-14 text-error">{t('import.draftsUnavailable')}</p>
-        ) : undefined}
-        <div className="flex flex-wrap gap-8 pb-8 empty:hidden">
-          {draft.conflict &&
-          (!draft.draft.delivery ||
-            draft.draft.delivery.attempt.batchId !== draft.committedAttempt.current) ? (
-            <Button
-              variant="quiet"
-              disabled={switching}
-              onClick={() => void chooseDraft(undefined, true)}
-            >
-              {t('import.saveSeparateDraft')}
-            </Button>
-          ) : undefined}
-        </div>
-        {savedDrafts.length > 0 ? (
-          <Disclosure title={t('import.savedDrafts')} className="border-t border-subtle">
-            <div className="divide-y divide-subtle pb-8">
-              {savedDrafts.map((entry) => {
-                const active = entry.id === initialDraft.id;
-                const { name, excerpt } = draftLabel(entry);
-                const interrupted = entry.delivery && !entry.delivery.summary;
-                const detail = entry.delivery
-                  ? t(interrupted ? 'import.draftInterrupted' : 'import.draftCompleted')
-                  : (excerpt ?? t('import.draftEmpty'));
-                return (
-                  <div key={entry.id} className="flex items-center gap-8 py-4">
-                    <Row
-                      standalone={false}
-                      className="min-w-0 flex-1 rounded-8 px-8"
-                      title={<span className="block truncate font-semibold">{name}</span>}
-                      subtitle={<span className="block truncate">{detail}</span>}
-                      trailing={
-                        active ? (
-                          <span className="shrink-0 text-12 text-accent">
-                            {t('import.draftCurrent')}
-                          </span>
-                        ) : (
-                          <RowChevron />
-                        )
-                      }
-                      {...(!active && {
-                        disabled: draftActionsDisabled,
-                        onClick: () => void chooseDraft(entry),
-                      })}
-                    />
-                    {!interrupted && (
-                      <Button
-                        className="size-44 shrink-0 px-0 py-0"
-                        aria-label={t('import.deleteNamedDraft', {
-                          deck: name,
-                          detail: excerpt ?? detail,
-                        })}
-                        disabled={draftActionsDisabled}
-                        onClick={(event) => {
-                          deleteTrigger.current = event.currentTarget;
-                          setDeleteTarget(entry);
-                        }}
-                      >
-                        <Trash2 size={20} strokeWidth={1.5} aria-hidden="true" />
-                      </Button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </Disclosure>
-        ) : undefined}
-      </div>
 
       <fieldset className="contents" disabled={switching} aria-busy={switching}>
         {stage.kind === 'source' ? (
@@ -1040,6 +948,109 @@ function ImportEditor({
           />
         ) : undefined}
       </fieldset>
+      <div ref={draftPanel} tabIndex={-1} className="border-t border-subtle">
+        <Disclosure
+          quiet
+          title={t('import.drafts')}
+          open={draftsOpen ?? (storageFailed || draft.status === 'failed')}
+          onOpenChange={setDraftsOpen}
+          detail={
+            <span role="status" className={draftNeedsAttention ? 'text-error' : 'text-secondary'}>
+              {draftStatus && t(draftStatus)}
+            </span>
+          }
+        >
+          {draft.status === 'failed' && (
+            <p role="alert" className="pb-8 text-14 text-error">
+              {t(draft.conflict ? 'import.draftConflict' : 'import.draftFailed')}
+            </p>
+          )}
+          {storageFailed && (
+            <p className="pb-8 text-14 text-error">{t('import.draftsUnavailable')}</p>
+          )}
+          <div className="flex items-center justify-between gap-8 pb-8">
+            <Button disabled={draftActionsDisabled} onClick={() => void chooseDraft()}>
+              {t('import.newDraft')}
+            </Button>
+            {draft.status !== 'idle' && (
+              <Menu label={t('import.draftActions')}>
+                <MenuItem
+                  disabled={switching || draft.status === 'saving'}
+                  onSelect={() => void draft.persist()}
+                >
+                  {t('import.saveDraft')}
+                </MenuItem>
+                {raw.trim() && (
+                  <MenuItem disabled={switching} onSelect={saveSource}>
+                    {t('import.saveSource')}
+                  </MenuItem>
+                )}
+              </Menu>
+            )}
+          </div>
+          {draft.conflict &&
+          (!draft.draft.delivery ||
+            draft.draft.delivery.attempt.batchId !== draft.committedAttempt.current) ? (
+            <div className="pb-8">
+              <Button disabled={switching} onClick={() => void chooseDraft(undefined, true)}>
+                {t('import.saveSeparateDraft')}
+              </Button>
+            </div>
+          ) : null}
+          {savedDrafts.length > 0 ? (
+            <div className="divide-y divide-subtle border-t border-subtle">
+              {savedDrafts.map((entry) => {
+                const active = entry.id === initialDraft.id;
+                const { name, excerpt } = draftLabel(entry);
+                const interrupted = entry.delivery && !entry.delivery.summary;
+                const detail = entry.delivery
+                  ? t(interrupted ? 'import.draftInterrupted' : 'import.draftCompleted')
+                  : (excerpt ?? t('import.draftEmpty'));
+                return (
+                  <div key={entry.id} className="flex items-center gap-8 py-4">
+                    <Row
+                      standalone={false}
+                      className="min-w-0 flex-1 rounded-8 px-8"
+                      title={<span className="block truncate font-semibold">{name}</span>}
+                      subtitle={<span className="block truncate">{detail}</span>}
+                      trailing={
+                        active ? (
+                          <span className="shrink-0 text-12 text-secondary">
+                            {t('import.draftCurrent')}
+                          </span>
+                        ) : (
+                          <RowChevron />
+                        )
+                      }
+                      {...(!active && {
+                        disabled: draftActionsDisabled,
+                        onClick: () => void chooseDraft(entry),
+                      })}
+                    />
+                    {!interrupted && (
+                      <Button
+                        className="size-44 shrink-0 px-0 py-0"
+                        aria-label={t('import.deleteNamedDraft', {
+                          deck: name,
+                          detail: excerpt ?? detail,
+                        })}
+                        disabled={draftActionsDisabled}
+                        onClick={(event) => {
+                          deleteTrigger.current = event.currentTarget;
+                          setDeleteTarget(entry);
+                        }}
+                      >
+                        <Trash2 size={20} strokeWidth={1.5} aria-hidden="true" />
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : undefined}
+        </Disclosure>
+      </div>
+
       <PromptDialog open={prompt} onOpenChange={setPrompt} deck={destinationDeck} decks={tree} />
 
       {deleteTarget && (
