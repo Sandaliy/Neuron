@@ -166,9 +166,13 @@ export function ImportSource({
 
   return (
     <div className="flex flex-col gap-16">
-      <div className="grid gap-12 min-[420px]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="grid gap-12 min-[360px]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <FormField label={t('import.deck')}>
-          {(props) => <CollectionPicker {...props} tree={decks} value={deck} onChange={onDeck} />}
+          {(props) => (
+            <div className="[&>button]:bg-input [&>button]:text-primary [&>button]:font-normal">
+              <CollectionPicker {...props} tree={decks} value={deck} onChange={onDeck} />
+            </div>
+          )}
         </FormField>
         <FormField label={t('import.noteType')}>
           {(props) => (
@@ -187,33 +191,28 @@ export function ImportSource({
         </FormField>
       </div>
       <div className="flex flex-col gap-8">
-        <div className="flex flex-wrap items-center justify-between gap-8">
-          <p id="import-mode" className="text-13 font-semibold text-secondary">
-            {t('import.mode')}
-          </p>
-        </div>
+        <p id="import-mode" className="text-13 font-semibold text-secondary">
+          {t('import.mode')}
+        </p>
         <div
-          className="grid grid-cols-2 gap-8 sm:grid-cols-4"
+          className="grid grid-cols-4 gap-4 rounded-12 border border-subtle bg-sunken p-4"
           role="group"
           aria-labelledby="import-mode"
         >
           {(['simple', 'table', 'json', 'file'] as const).map((value) => (
-            <Button
+            <button
               key={value}
+              type="button"
+              data-tone="text"
               aria-pressed={mode === value}
-              variant="quiet"
-              className={
-                mode === value
-                  ? 'bg-selected border-strong text-primary font-semibold'
-                  : 'bg-sunken'
-              }
+              className={`min-h-44 min-w-0 rounded-8 px-4 text-14 focus-visible:outline-offset-[-2px] ${mode === value ? 'bg-selected font-semibold text-primary' : 'text-secondary hover:bg-raised hover:text-primary'}`}
               onClick={() => {
                 onMode(value);
                 onFormat(value === 'json' ? 'json' : '');
               }}
             >
               {t(`import.mode.${value}`)}
-            </Button>
+            </button>
           ))}
         </div>
         {mode !== 'simple' && mode !== 'file' && (
@@ -284,7 +283,7 @@ export function ImportSource({
       </div>
       {mode === 'simple' && (
         <div
-          className={`grid items-end gap-12 rounded-12 border border-subtle bg-sunken p-16 ${noteType === 'cloze' ? '' : 'sm:grid-cols-2 [&>button]:sm:col-span-2 [&>p]:sm:col-span-2'}`}
+          className={`grid items-end gap-12 rounded-12 border border-subtle p-16 ${noteType === 'cloze' ? '' : 'sm:grid-cols-2 [&>button]:sm:col-span-2 [&>p]:sm:col-span-2'}`}
         >
           <FormField label={t(fieldLabelKey(leftField))}>
             {(props) => (

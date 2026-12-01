@@ -1135,12 +1135,13 @@ export const en = {
     'Cannot read row {row}. Check that its columns are assigned to supported fields.',
 
   'import.title': 'Import',
-  'import.more': 'More import actions',
   'import.saveDraft': 'Save draft',
   'import.saveSeparateDraft': 'Save as a separate draft',
-  'import.saveSource': 'Save a copy of the list',
-  'import.newDraft': 'New import draft',
-  'import.savedDrafts': 'Saved import drafts',
+  'import.saveSource': 'Download list',
+  'import.newDraft': 'New draft',
+  'import.drafts': 'Drafts',
+  'import.draftActions': 'Draft actions',
+  'import.draftNeedsAttention': 'Needs attention',
   'import.draftNoDestination': 'No destination',
   'import.draftEmpty': 'Empty draft',
   'import.draftCurrent': 'Open',
@@ -1153,12 +1154,10 @@ export const en = {
     'Imported notes stay in the deck. Deleting this draft removes access to Undo from Import.',
   'import.deleteDraftFailed':
     'Could not delete the draft. Reopen Import to check for changes from another window.',
-  'import.draftSaved': 'Draft saved on this device.',
-  'import.checkpointSaved': 'Progress saved on this device.',
-  'import.draftAuto': 'Drafts save on this device.',
-  'import.draftPending': 'Autosaving on this device…',
+  'import.draftSaved': 'Saved',
+  'import.draftPending': 'Saving…',
   'import.draftFailed':
-    'This draft could not be saved. Keep this screen open and tap Save draft again, or save a copy of the list from the menu at the top.',
+    'This draft could not be saved. Open Draft actions to save again or download the list.',
   'import.draftConflict':
     'Another window saved a newer version. Your changes are still here; save them as a separate draft.',
   'import.draftsUnavailable':

@@ -301,8 +301,9 @@ destination is selected. It creates no Notes or Cards and queues no entity mutat
 
 Account-local drafts retain the raw source, unadded single-row fields, destination, source mode/format,
 Note type, column mapping, duplicate defaults and row choices, and source/preview position. Changes
-autosave; Save draft commits explicitly. A new draft is stored once it has source text or an unadded
-field. Choosing a destination, note type or input mode alone creates no draft. Saved drafts reopen in
+autosave. Drafts below the import controls shows the save status and saved drafts. Its action menu
+can save the current draft explicitly or download the list. A new draft is stored once it has source
+text or an unadded field. Choosing a destination, note type or input mode alone creates no draft. Saved drafts reopen in
 Import, including after a cached PWA restart. Old empty records remain available in the draft list
 and are skipped when choosing what to reopen automatically. They are preparation data, separate from
 Settings' synchronization outboxes. A source-copy

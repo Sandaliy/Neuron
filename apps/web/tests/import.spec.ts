@@ -463,6 +463,18 @@ const offlinePage = {
   ],
 };
 
+async function openDrafts(page: Page) {
+  const disclosure = page.getByRole('button', { name: 'Drafts', exact: true });
+  if ((await disclosure.getAttribute('aria-expanded')) === 'false') await disclosure.click();
+  await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+}
+
+async function saveDraft(page: Page) {
+  await openDrafts(page);
+  await page.getByRole('button', { name: 'Draft actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Save draft', exact: true }).click();
+}
+
 async function storedDrafts(page: Page, accountId = 'user_1') {
   return page.evaluate(async (accountId) => {
     const opened = indexedDB.open(`neuron.collection:${accountId}`);
@@ -845,8 +857,8 @@ test('changing preparation during final duplicate validation cannot freeze the o
   await page.getByRole('button', { name: 'Edit the list', exact: true }).click();
   await page.locator('textarea').fill('replacement\tmeaning');
   release();
-  await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-  await expect(page.getByText(/^Draft saved on this device/)).toBeVisible();
+  await saveDraft(page);
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   expect(writes).toBe(0);
   expect((await storedDrafts(page))[0]!.preparation.raw).toBe('replacement\tmeaning');
   expect((await storedDrafts(page))[0]!.delivery).toBeUndefined();
@@ -1244,8 +1256,8 @@ for (const source of [
     await expect(page.getByRole('button', { name: /^Import \d/ })).toBeDisabled();
     await page.getByRole('button', { name: 'Preview the cards', exact: true }).click();
     await expect(page.getByText('Cards this makes', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-    await expect(page.getByText(/^Draft saved on this device/)).toBeVisible();
+    await saveDraft(page);
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
     const drafts = await storedDrafts(page);
     expect(drafts[0]?.preparation.raw).toBe(source.raw);
     expect(drafts[0]?.delivery).toBeUndefined();
@@ -1323,8 +1335,8 @@ test('offline saved mapping, choices and incomplete single-row input survive a r
   await page.getByRole('button', { name: 'Preview import', exact: true }).click();
   await page.getByLabel('When a note already exists', { exact: true }).selectOption('create');
   await page.getByLabel('What to do with row 1', { exact: true }).selectOption('skip');
-  await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-  await expect(page.getByText(/^Draft saved on this device/)).toBeVisible();
+  await saveDraft(page);
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('When a note already exists', { exact: true })).toHaveValue(
     'create',
@@ -1365,8 +1377,8 @@ test('invalid JSON, missing fields and all three note types remain preparable of
     await page.locator('textarea').fill(raw!);
     await page.getByRole('button', { name: 'Preview import', exact: true }).click();
     await expect(page.getByText(expected!, { exact: false }).first()).toBeVisible();
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-    await expect(page.getByText(/^Draft saved on this device/)).toBeVisible();
+    await saveDraft(page);
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Edit the list', exact: true }).click();
   }
 });
@@ -1378,6 +1390,7 @@ test('a 5,000-row offline file stays durable while the preview remains bounded',
   await fixture.disconnect();
   const raw = Array.from({ length: 5000 }, (_, at) => `word ${at}\tmeaning ${at}`).join('\n');
   await page.getByRole('button', { name: 'File', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Choose file', exact: true })).toBeVisible();
   await page.locator('input[type=file]').setInputFiles({
     name: 'large.tsv',
     mimeType: 'text/tab-separated-values',
@@ -1386,8 +1399,8 @@ test('a 5,000-row offline file stays durable while the preview remains bounded',
   await page.getByRole('button', { name: 'Preview import', exact: true }).click();
   await expect(page.locator('[data-metric="rows"]')).toHaveText('5000 rows read');
   await expect(page.locator('[data-import-row]')).toHaveCount(200);
-  await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-  await expect(page.getByText(/^Draft saved on this device/)).toBeVisible();
+  await saveDraft(page);
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   expect((await storedDrafts(page))[0]?.preparation.raw).toBe(raw);
 });
 
@@ -1446,8 +1459,8 @@ test('quota failure keeps the source and blocks navigation until a durable retry
 }) => {
   await installOfflineImportFixtures(page);
   await page.locator('textarea').fill('Earlier — saved');
-  await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-  await expect(page.getByText(/^Draft saved on this device/)).toBeVisible();
+  await saveDraft(page);
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await page.evaluate(() => {
     const original = IDBObjectStore.prototype.put;
     (window as unknown as { restoreImportStorage: () => void }).restoreImportStorage = () => {
@@ -1469,8 +1482,8 @@ test('quota failure keeps the source and blocks navigation until a durable retry
   await page.evaluate(() =>
     (window as unknown as { restoreImportStorage: () => void }).restoreImportStorage(),
   );
-  await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-  await expect(page.getByText(/^Draft saved on this device/)).toBeVisible();
+  await saveDraft(page);
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   expect((await storedDrafts(page))[0]?.preparation.raw).toBe('Latest — still here');
 });
 
@@ -1490,7 +1503,7 @@ test('unavailable persistence leaves offline parsing usable without claiming a s
   await page.getByRole('button', { name: 'Preview import', exact: true }).click();
   await expect(page.getByText('Local', { exact: true })).toBeVisible();
   await expect(page.getByText(/^This draft could not be saved/)).toBeVisible();
-  await expect(page.getByText(/^Draft saved on this device/)).toHaveCount(0);
+  await expect(page.getByText('Saved', { exact: true })).toHaveCount(0);
 });
 
 test('switching accounts hides saved drafts, and sign-out revokes access while retaining the originating draft', async ({
@@ -1498,14 +1511,14 @@ test('switching accounts hides saved drafts, and sign-out revokes access while r
 }) => {
   const fixture = await installOfflineImportFixtures(page);
   await page.locator('textarea').fill('Private source — account one');
-  await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-  await expect(page.getByText(/^Draft saved on this device/)).toBeVisible();
+  await saveDraft(page);
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   fixture.control.who = { ...draftAccount, id: 'user_2' };
   await page.reload();
   await expect(page.locator('textarea')).toHaveValue('');
-  await expect(page.getByRole('button', { name: 'Saved import drafts', exact: true })).toHaveCount(
-    0,
-  );
+  await openDrafts(page);
+  await expect(page.getByRole('button', { name: /^Delete draft for/ })).toHaveCount(0);
+  await expect(page.getByText('Private source — account one', { exact: true })).toHaveCount(0);
   fixture.control.who = draftAccount;
   await page.reload();
   await expect(page.locator('textarea')).toHaveValue('Private source — account one');
@@ -1539,7 +1552,7 @@ test('an interrupted saved import reopens with original batch and note IDs, then
   await page.getByRole('button', { name: /^Import 2/ }).click();
   await expect(page.getByRole('button', { name: 'Continue import' })).toBeVisible();
   await page.reload();
-  await page.getByRole('button', { name: 'Saved import drafts', exact: true }).click();
+  await openDrafts(page);
   await expect(page.getByText('Import to resume', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Delete draft for/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Continue import' }).click();
@@ -1575,11 +1588,12 @@ test('reopening prefers the last selected saved draft even when another draft is
 }) => {
   await installOfflineImportFixtures(page);
   await page.locator('textarea').fill('First — older draft');
-  await page.getByRole('button', { name: 'More import actions', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'New import draft', exact: true }).click();
+  await openDrafts(page);
+  await page.getByRole('button', { name: 'New draft', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Your list' })).toHaveValue('');
   const first = (await storedDrafts(page))[0]!;
   await page.locator('textarea').fill('Second — newer draft');
-  await page.getByRole('button', { name: 'Saved import drafts', exact: true }).click();
+  await openDrafts(page);
   await page.getByRole('button', { name: /Offline import deck First — older draft/ }).click();
   await expect(page.locator('textarea')).toHaveValue('First — older draft');
   await page.reload();
@@ -1593,13 +1607,20 @@ test('setup alone leaves no draft and confirmed deletion keeps other draft conte
   page,
 }) => {
   await installOfflineImportFixtures(page);
+  const drafts = page.getByRole('button', { name: 'Drafts', exact: true });
   const newDraft = async () => {
-    await page.getByRole('button', { name: 'More import actions', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'New import draft', exact: true }).click();
+    await openDrafts(page);
+    await page.getByRole('button', { name: 'New draft', exact: true }).click();
+    await expect(drafts).toHaveAttribute('aria-expanded', 'false');
   };
+  const preview = page.getByRole('button', { name: 'Preview import', exact: true });
+  await expect(drafts).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('button', { name: 'Draft actions', exact: true })).toHaveCount(0);
+  expect((await drafts.boundingBox())!.y).toBeGreaterThan((await preview.boundingBox())!.y);
   await page.getByRole('button', { name: 'Table', exact: true }).click();
   await page.getByRole('textbox', { name: 'Your list' }).fill('   ');
-  await expect(page.getByRole('button', { name: 'Save draft', exact: true })).toBeDisabled();
+  await openDrafts(page);
+  await expect(page.getByRole('button', { name: 'Draft actions', exact: true })).toHaveCount(0);
   await newDraft();
   await expect(page.getByRole('button', { name: 'List', exact: true })).toHaveAttribute(
     'aria-pressed',
@@ -1613,8 +1634,8 @@ test('setup alone leaves no draft and confirmed deletion keeps other draft conte
   const partial = (await storedDrafts(page))[0]!;
   expect(partial.preparation.left).toBe('Only partially entered');
   await page.getByRole('textbox', { name: 'Your list' }).fill('Delete me — second draft');
-  await expect(page.getByText(/^Draft saved on this device/)).toBeVisible();
-  await page.getByRole('button', { name: 'Saved import drafts', exact: true }).click();
+  await expect.poll(async () => (await storedDrafts(page)).length).toBe(2);
+  await openDrafts(page);
   const deleteCurrent = page.getByRole('button', {
     name: 'Delete draft for Offline import deck · Delete me — second draft',
     exact: true,
@@ -1639,15 +1660,15 @@ test('a newer tab wins safely and the other tab can save its changes as a separa
 }) => {
   await installOfflineImportFixtures(page);
   await page.locator('textarea').fill('Original — shared draft');
-  await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-  await expect(page.getByText(/^Draft saved on this device/)).toBeVisible();
+  await saveDraft(page);
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   const other = await context.newPage();
   await installOfflineImportFixtures(other);
   await expect(other.locator('textarea')).toHaveValue('Original — shared draft');
   await other.locator('textarea').fill('Newer — another tab');
-  await other.getByRole('button', { name: 'Save draft', exact: true }).click();
-  await expect(other.getByText(/^Draft saved on this device/)).toBeVisible();
-  await page.getByRole('button', { name: 'Saved import drafts', exact: true }).click();
+  await saveDraft(other);
+  await expect(other.getByText('Saved', { exact: true })).toBeVisible();
+  await openDrafts(page);
   await page.getByRole('button', { name: 'Delete draft for Offline import deck' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete draft', exact: true }).click();
   await expect(page.getByText(/^Could not delete the draft/)).toBeVisible();
@@ -1670,8 +1691,8 @@ test('a tab that loses its first frozen checkpoint can preserve its preparation 
   await installOfflineImportFixtures(page);
   await page.locator('textarea').fill('Original — shared draft');
   await page.getByRole('button', { name: 'Preview import', exact: true }).click();
-  await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-  await expect(page.getByText(/^Draft saved on this device/)).toBeVisible();
+  await saveDraft(page);
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   const other = await context.newPage();
   await installOfflineImportFixtures(other, true, true);
   await expect(other.getByRole('button', { name: /^Import 1/ })).toBeEnabled();
@@ -1695,8 +1716,8 @@ test('a tab that loses its first frozen checkpoint can preserve its preparation 
     await expect.poll(() => checking).toBe(true);
     await other.getByRole('button', { name: 'Edit the list', exact: true }).click();
     await other.locator('textarea').fill('Newer — another tab');
-    await other.getByRole('button', { name: 'Save draft', exact: true }).click();
-    await expect(other.getByText(/^Draft saved on this device/)).toBeVisible();
+    await saveDraft(other);
+    await expect(other.getByText('Saved', { exact: true })).toBeVisible();
     release();
     await expect(page.getByText(/^Another window saved a newer version/)).toBeVisible();
     expect(writes).toBe(0);
@@ -1835,8 +1856,8 @@ test('cached PWA reopens an Import draft after the actual HTTP origin stops', as
     await page.reload();
     await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
     await page.locator('textarea').fill('Haus — house');
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-    await expect(page.getByText(/^Draft saved on this device/)).toBeVisible();
+    await saveDraft(page);
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
     await new Promise<void>((resolve) => {
       server.close(() => resolve());
       server.closeAllConnections();
@@ -1845,8 +1866,8 @@ test('cached PWA reopens an Import draft after the actual HTTP origin stops', as
     await expect(page.locator('textarea')).toHaveValue('Haus — house');
     await page.locator('textarea').fill('Haus — house\nBaum — tree');
     await page.getByRole('button', { name: 'Preview import', exact: true }).click();
-    await page.getByRole('button', { name: 'Save draft', exact: true }).click();
-    await expect(page.getByText(/^Draft saved on this device/)).toBeVisible();
+    await saveDraft(page);
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
     await page.close();
     page = await context.newPage();
     await page.goto(`/import?deckId=${offlineDeckId}`);
