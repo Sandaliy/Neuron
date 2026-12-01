@@ -5,12 +5,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createOfflineDeckResultSchema, uuidV7 } from '@neuron/shared';
 import type { CreateOfflineDeckCommand } from '@neuron/shared';
 
+import { createRepositories } from '../db/repositories/index.js';
 import {
+  appClient,
   asUser,
   createUser,
   rawAppPool,
   rawOwnerPool,
-  repositoriesFor,
   testDatabase,
 } from '../db/testing/database.js';
 import { testServer } from '../testing/server.js';
@@ -19,13 +20,15 @@ const database = testDatabase();
 const ownerId = 'collection-create-owner';
 const otherId = 'collection-create-other';
 describe.skipIf(!database)('durable Folder and Deck creation with PostgreSQL and RLS', () => {
+  const db = database ? appClient(database) : undefined;
   const pool = database ? rawAppPool(database) : undefined;
   const ownerPool = database ? rawOwnerPool(database) : undefined;
   afterAll(async () => {
     await pool?.end();
     await ownerPool?.end();
+    await db?.$client.end();
   });
-  const repo = () => repositoriesFor(database!, ownerId);
+  const repo = (account = ownerId) => createRepositories(db!, account);
   beforeAll(async () => {
     await createUser(database!, ownerId);
     await createUser(database!, otherId);
@@ -41,7 +44,7 @@ describe.skipIf(!database)('durable Folder and Deck creation with PostgreSQL and
     ...extra,
   });
   const deliver = (body: CreateOfflineDeckCommand, account = ownerId) =>
-    testServer(database!, account).request('/api/decks/offline-create', {
+    testServer(database!, account, db).request('/api/decks/offline-create', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
@@ -107,7 +110,7 @@ describe.skipIf(!database)('durable Folder and Deck creation with PostgreSQL and
     const removed = await repo().decks.create({ kind: 'folder', name: uuidV7() });
     const purged = await repo().decks.create({ kind: 'folder', name: uuidV7() });
     const leaf = await repo().decks.create({ name: uuidV7() });
-    const foreign = await repositoriesFor(database!, otherId).decks.create({
+    const foreign = await repo(otherId).decks.create({
       kind: 'folder',
       name: uuidV7(),
     });
@@ -154,10 +157,10 @@ describe.skipIf(!database)('durable Folder and Deck creation with PostgreSQL and
   });
   it('refuses duplicate identities in either account and case-insensitive sibling names without overwriting', async () => {
     for (const account of [ownerId, otherId]) {
-      const existing = await repositoriesFor(database!, account).decks.create({ name: uuidV7() });
+      const existing = await repo(account).decks.create({ name: uuidV7() });
       const input = command({ entityId: existing.id });
       expect(await outcome(input)).toMatchObject({ status: 'conflict', reason: 'identity_exists' });
-      expect(await repositoriesFor(database!, account).decks.byId(existing.id)).toEqual(existing);
+      expect(await repo(account).decks.byId(existing.id)).toEqual(existing);
     }
     const name = `Sibling ${uuidV7()}`;
     const inputs = [command({ name }), command({ name: name.toUpperCase() })];
@@ -209,7 +212,7 @@ describe.skipIf(!database)('durable Folder and Deck creation with PostgreSQL and
     });
     // Another device's download carries the languages with the deck.
     const pulled = (await (
-      await testServer(database!, ownerId).request(`/api/sync?since=${since}&limit=200`)
+      await testServer(database!, ownerId, db).request(`/api/sync?since=${since}&limit=200`)
     ).json()) as { changes: { entity: string; id: string; row: Record<string, unknown> }[] };
     expect(
       pulled.changes.find((change) => change.entity === 'decks' && change.id === input.entityId)
@@ -275,7 +278,7 @@ describe.skipIf(!database)('durable Folder and Deck creation with PostgreSQL and
   });
   it('online creation stores both languages, accepts a deck without any and refuses one', async () => {
     const create = (body: Record<string, unknown>) =>
-      testServer(database!, ownerId).request('/api/decks', {
+      testServer(database!, ownerId, db).request('/api/decks', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
@@ -318,7 +321,7 @@ describe.skipIf(!database)('durable Folder and Deck creation with PostgreSQL and
   });
   it('keeps receipts account-isolated and immutable, and leaves Notes, Cards and Reviews unchanged', async () => {
     const deck = await repo().decks.create({ name: uuidV7() });
-    const response = await testServer(database!, ownerId).request('/api/notes', {
+    const response = await testServer(database!, ownerId, db).request('/api/notes', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({

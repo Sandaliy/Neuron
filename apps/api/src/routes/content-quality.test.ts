@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { CONTENT_CHECKS, contentChecks, contentQualityPageSchema } from '@neuron/shared';
 import type { NoteTypeName } from '@neuron/shared';
@@ -8,14 +8,16 @@ import { contentQualityRepository } from '../db/repositories/content-quality.js'
 import { createRepositories } from '../db/repositories/index.js';
 import { transactionRunner } from '../db/repositories/session.js';
 import {
+  appClient,
   asUser,
   createUser,
   rawAppPool,
   rawOwnerPool,
-  repositoriesFor,
   testDatabase,
 } from '../db/testing/database.js';
 import { json, testServer } from '../testing/server.js';
+
+import type { Database } from '../db/client.js';
 
 const database = testDatabase();
 const OWNER = 'content-quality-owner';
@@ -24,11 +26,17 @@ describe.skipIf(!database)('content checks through real PostgreSQL and restricte
   let deckId: string;
   let otherDeck: string;
   let hiddenDeck: string;
-  const repo = () => repositoriesFor(database!, OWNER);
+  const db = database ? appClient(database) : undefined;
+  let observedDb: Database | undefined;
+  afterAll(async () => {
+    await observedDb?.$client.end();
+    await db?.$client.end();
+  });
+  const repo = (account = OWNER) => createRepositories(db!, account);
   const inspect = async (query = '') =>
     contentQualityPageSchema.parse(
       await json(
-        await testServer(database!, OWNER).request(`/api/notes/content-quality?${query}`),
+        await testServer(database!, OWNER, db).request(`/api/notes/content-quality?${query}`),
         200,
       ),
     );
@@ -76,7 +84,7 @@ describe.skipIf(!database)('content checks through real PostgreSQL and restricte
       { deckId, noteType: 'cloze', fields: { text: 'A {{gap}}.' } },
       { deckId: hiddenDeck, noteType: 'vocab', fields: { term: 'Hidden', translation: 'hidden' } },
     ]);
-    const foreign = repositoriesFor(database!, OTHER);
+    const foreign = repo(OTHER);
     const foreignDeck = await foreign.decks.create({ name: 'Foreign' });
     await foreign.notes.create({
       deckId: foreignDeck.id,
@@ -165,10 +173,7 @@ describe.skipIf(!database)('content checks through real PostgreSQL and restricte
         ['Hidden', 'Private', 'deleted', 'purged'].includes(String(note.fields['term'])),
       ),
     ).toBe(false);
-    const mismatched = contentQualityRepository(
-      OTHER,
-      transactionRunner(createDb(database!.appUrl), OWNER),
-    );
+    const mismatched = contentQualityRepository(OTHER, transactionRunner(db!, OWNER));
     expect(
       (await mismatched.inspect({ limit: 100, category: 'missing-example' })).vocabularyCount,
     ).toBe(0);
@@ -217,7 +222,7 @@ describe.skipIf(!database)('content checks through real PostgreSQL and restricte
   it('bounds pages and executes the actual production plans over 6500 mixed Notes', async () => {
     const bulkOwner = 'content-quality-benchmark';
     await createUser(database!, bulkOwner);
-    const bulk = repositoriesFor(database!, bulkOwner);
+    const bulk = repo(bulkOwner);
     const folder = await bulk.decks.create({ name: 'Large import', kind: 'folder' });
     const decks: string[] = [];
     for (let at = 0; at < 12; at++)
@@ -244,16 +249,14 @@ describe.skipIf(!database)('content checks through real PostgreSQL and restricte
     }));
     await bulk.notes.createMany(input);
     const statements: { query: string; params: unknown[] }[] = [];
-    const observed = createRepositories(
-      createDb(database!.appUrl, {
-        logger: {
-          logQuery(query, params) {
-            statements.push({ query, params });
-          },
+    observedDb = createDb(database!.appUrl, {
+      logger: {
+        logQuery(query, params) {
+          statements.push({ query, params });
         },
-      }),
-      bulkOwner,
-    );
+      },
+    });
+    const observed = createRepositories(observedDb, bulkOwner);
     const started = performance.now();
     const first = await observed.contentQuality.inspect({
       category: 'missing-definition',
@@ -345,7 +348,8 @@ describe.skipIf(!database)('content checks through real PostgreSQL and restricte
       `search=${'x'.repeat(101)}`,
     ])
       expect(
-        (await testServer(database!, OWNER).request(`/api/notes/content-quality?${query}`)).status,
+        (await testServer(database!, OWNER, db).request(`/api/notes/content-quality?${query}`))
+          .status,
       ).toBe(400);
   });
 });
