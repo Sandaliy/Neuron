@@ -4,7 +4,7 @@ import { RefreshCw } from 'lucide-react';
 import { useTranslate } from '../../i18n/locale';
 import { useOffline } from '../../lib/offline';
 import { useShellCache } from '../../lib/pwa';
-import { Button } from '../../ui/button';
+import { Spinner } from '../../ui/spinner';
 
 export function AppUpdates() {
   const t = useTranslate();
@@ -40,19 +40,21 @@ export function AppUpdates() {
         : null;
 
   return (
-    <section aria-label={t('settings.updates')} className="border-t border-subtle pt-4">
-      <Button
-        variant="text"
-        contentAlign="spread"
-        className="w-full rounded-8 text-left text-secondary"
-        busy={updates.isPending}
-        disabled={!validated || offline || waiting}
+    <section aria-label={t('settings.updates')} className="border-t border-subtle">
+      <button
+        type="button"
+        data-tone="text"
+        className="flex min-h-44 w-full items-center justify-between gap-12 rounded-8 text-left text-13 text-secondary enabled:hover:text-accent disabled:cursor-not-allowed disabled:text-disabled"
+        aria-busy={updates.isPending}
+        disabled={!validated || offline || waiting || updates.isPending}
         onClick={() => updates.mutate()}
       >
         {t('offline.checkUpdate')}
-        <RefreshCw size={16} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />
-      </Button>
-      <p role="status" className="text-14 text-secondary not-empty:pb-4">
+        <span className="flex size-16 shrink-0 items-center justify-center" aria-hidden="true">
+          {updates.isPending ? <Spinner /> : <RefreshCw size={16} strokeWidth={1.5} />}
+        </span>
+      </button>
+      <p role="status" className="text-13 text-secondary not-empty:pb-8">
         {status}
       </p>
     </section>

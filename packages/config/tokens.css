@@ -477,6 +477,8 @@
  * else.
  */
 :root {
+  --fill-swipe-delete: color-mix(in srgb, var(--sig-700) 82%, var(--sig-300));
+  --fill-swipe-delete-armed: var(--sig-700);
   --font-ui: var(--font-system);
   --font-display: var(--font-system);
   --font-reading: var(--font-system);

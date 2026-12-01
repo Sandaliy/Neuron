@@ -314,6 +314,15 @@ export function ImportSource({
           )}
         </div>
       )}
+      <Button
+        variant="primary"
+        full
+        busy={reading}
+        disabled={!raw.trim() || fileError}
+        onClick={onRead}
+      >
+        {t('import.read')}
+      </Button>
       <Disclosure
         title={t('import.example')}
         open={exampleOpen}
@@ -440,15 +449,6 @@ export function ImportSource({
         </pre>
         <p className="py-12 text-14 text-secondary">{t('import.mediaLater')}</p>
       </Disclosure>
-      <Button
-        variant="primary"
-        full
-        busy={reading}
-        disabled={!raw.trim() || fileError}
-        onClick={onRead}
-      >
-        {t('import.read')}
-      </Button>
     </div>
   );
 }
