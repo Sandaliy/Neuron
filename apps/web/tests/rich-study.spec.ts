@@ -433,15 +433,14 @@ async function beginLearningFrames(page: Page) {
         text: string;
         answer: boolean;
       }[];
-      stopFrames: boolean;
+      learningFrameRequest: number;
     };
     target.learningFrames = [];
-    target.stopFrames = false;
     const sample = (time: number) => {
       const reading = document.querySelector('.neu-learning-reading');
       const prompt = document.querySelector('.neu-learning-prompt');
-      if (reading && prompt)
-        target.learningFrames.push({
+      if (reading && prompt) {
+        const frame = {
           time,
           top: prompt.getBoundingClientRect().top,
           bottom: (
@@ -450,8 +449,20 @@ async function beginLearningFrames(page: Page) {
           ).getBoundingClientRect().bottom,
           text: reading.textContent ?? '',
           answer: !!reading.querySelector('.neu-learning-answer, .neu-answer-focused'),
-        });
-      if (!target.stopFrames) requestAnimationFrame(sample);
+        };
+        const prior = target.learningFrames.at(-1);
+        // Ignore duplicate callbacks for an unchanged frame. A change at the
+        // same timestamp still counts as a jump.
+        if (
+          prior?.time !== frame.time ||
+          prior.top !== frame.top ||
+          prior.bottom !== frame.bottom ||
+          prior.text !== frame.text ||
+          prior.answer !== frame.answer
+        )
+          target.learningFrames.push(frame);
+      }
+      target.learningFrameRequest = requestAnimationFrame(sample);
     };
     await new Promise<void>((resolve) =>
       requestAnimationFrame((time) => {
@@ -472,9 +483,9 @@ async function finishLearningFrames(page: Page, duration = 450) {
         text: string;
         answer: boolean;
       }[];
-      stopFrames: boolean;
+      learningFrameRequest: number;
     };
-    target.stopFrames = true;
+    cancelAnimationFrame(target.learningFrameRequest);
     return target.learningFrames;
   }, duration);
 }
