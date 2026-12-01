@@ -88,16 +88,23 @@ export function PracticeEntry({
     .filter(Boolean)
     .join(' · ');
   return (
-    <Card className="relative flex flex-col">
-      <div className="flex h-24 items-center justify-between gap-8">
-        <h2 className="shrink-0 text-17 text-primary">{t('practice.title')}</h2>
-        {run && total > 0 && (
-          <span className="min-w-0 truncate text-13 text-primary tabular-nums">
-            {known === total
-              ? t('practice.allKnown', { total })
-              : t('practice.knownSummary', { known, total })}
-          </span>
-        )}
+    <Card className="flex flex-col gap-16">
+      <div className="flex flex-col gap-8">
+        <div className="flex min-h-24 items-baseline justify-between gap-12">
+          <h2 className="shrink-0 text-17 text-primary">{t('practice.title')}</h2>
+          {run && total > 0 && (
+            <span className="min-w-0 text-right text-13 text-primary tabular-nums">
+              {known === total
+                ? t('practice.allKnown', { total })
+                : t('practice.knownSummary', { known, total })}
+            </span>
+          )}
+        </div>
+        {/* Reserve a line and the track so a saved run can arrive without moving the Note list. */}
+        <p className="min-h-20 text-14 text-secondary tabular-nums">{remaining}</p>
+        <div className="h-4">
+          {total > 0 && <Progress value={known} max={total} label={t('practice.knownProgress')} />}
+        </div>
       </div>
       {summary.error ? (
         <ErrorState
@@ -106,10 +113,6 @@ export function PracticeEntry({
           onRetry={summary.retry}
         />
       ) : undefined}
-      {/* Keep the search and Note positions stable while the saved run arrives. */}
-      <p className="h-24 truncate text-14 text-secondary tabular-nums">
-        {total > 0 ? remaining : null}
-      </p>
       <div className="grid grid-cols-2 gap-8 [&>button]:h-48 [&>button]:px-8 [&>button]:py-4">
         <Button
           variant="primary"
@@ -129,11 +132,6 @@ export function PracticeEntry({
           {t('practice.settings')}
         </Button>
       </div>
-      {total > 0 && (
-        <div className="absolute inset-x-20 bottom-8">
-          <Progress value={known} max={total} label={t('practice.knownProgress')} />
-        </div>
-      )}
     </Card>
   );
 }

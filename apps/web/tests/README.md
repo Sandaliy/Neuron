@@ -135,6 +135,8 @@ the base revision. Preserve any unrelated local work.
 
 A pull request's required checks finish in five minutes. Each interaction project runs on six
 runners, one worker each, so frame measurements still have a machine to themselves.
+Required Linux browser jobs use the pinned Playwright image in `.github/workflows/ci.yml`, which
+ships Chromium and its system dependencies. Update the image tag and digest when Playwright changes.
 `scripts/shard-browser-tests.mjs` gives each runner whole files, longest first, to the least loaded
 runner, using the seconds in `browser-durations.json`. A file the table has not measured counts as
 20 seconds. Refresh the table with `node scripts/browser-durations.mjs <run-id>`, using a run with

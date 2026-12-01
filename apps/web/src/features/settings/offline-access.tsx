@@ -181,7 +181,7 @@ export function OfflineAccess() {
       className="flex scroll-mt-24 flex-col gap-12"
     >
       <GroupLabel>{t('offline.access')}</GroupLabel>
-      <Card className="flex flex-col gap-16">
+      <Card className="flex flex-col gap-12 pt-16 pb-8">
         <div role="status" className="flex items-start gap-12">
           <span className="shrink-0">{status.icon}</span>
           <div className="flex min-w-0 flex-1 flex-col gap-4">
@@ -223,9 +223,16 @@ export function OfflineAccess() {
             <PendingPractice />
           </div>
         )}
-        <div className="border-t border-subtle pt-4">
-          <Disclosure quiet title={t('offline.works')} open={details} onOpenChange={setDetails}>
-            <div className="flex flex-col gap-8 text-14 text-secondary">
+        <div>
+          <AppUpdates />
+          <Disclosure
+            quiet
+            title={t('offline.works')}
+            open={details}
+            onOpenChange={setDetails}
+            className="border-t border-subtle [&_.neu-disclosure-content]:pt-4 [&_.neu-disclosure-content]:pb-12"
+          >
+            <div className="flex flex-col gap-8 text-13 text-secondary">
               <p>{t('offline.works.available')}</p>
               {state.available && <p>{t('offline.ready')}</p>}
               {state.offline && (
@@ -238,7 +245,7 @@ export function OfflineAccess() {
                 </p>
               )}
               {import.meta.env.PROD && !shell.ready && <p>{t('offline.shellPending')}</p>}
-              <div className="flex flex-wrap items-center gap-x-20 gap-y-8">
+              <div className="flex flex-wrap items-center gap-x-16 gap-y-4">
                 <Button
                   variant="quiet"
                   aria-label={t('offline.reconnect')}
@@ -253,7 +260,6 @@ export function OfflineAccess() {
               </div>
             </div>
           </Disclosure>
-          <AppUpdates />
         </div>
       </Card>
       {state.failure?.code === 'collection_pending_work' && (

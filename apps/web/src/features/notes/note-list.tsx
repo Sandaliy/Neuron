@@ -775,6 +775,8 @@ function VirtualNotes({
             <div
               key={note.id}
               data-row-divider={item.index < rows.length - 1 ? '' : undefined}
+              data-first-note={item.index === 0 ? '' : undefined}
+              data-last-note={item.index === rows.length - 1 ? '' : undefined}
               className="absolute top-0 left-0 w-full"
               style={{ transform: `translateY(${item.start - virtual.options.scrollMargin}px)` }}
             >

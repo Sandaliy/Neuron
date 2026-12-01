@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { CalendarDays, UserRound } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { CalendarDays } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 import { THEMES, isAcceptablePassword } from '@neuron/shared';
 import type { MessageKey, Theme } from '@neuron/shared';
@@ -46,27 +46,10 @@ import type { ReactNode } from 'react';
 export function SettingsScreen() {
   const t = useTranslate();
   const account = useAccount();
-  const accountSection = useRef<HTMLDivElement>(null);
 
   return (
     <section data-screen="" className="flex flex-col gap-24">
-      <PageHeader
-        title={t('settings.title')}
-        actions={
-          account.data && (
-            <Button
-              aria-label={t('settings.account')}
-              className="w-44"
-              onClick={() => {
-                accountSection.current?.focus({ preventScroll: true });
-                accountSection.current?.scrollIntoView({ block: 'start' });
-              }}
-            >
-              <UserRound size={20} strokeWidth={1.5} aria-hidden="true" />
-            </Button>
-          )
-        }
-      />
+      <PageHeader title={t('settings.title')} />
 
       {account.isPending ? <SkeletonRows rows={6} /> : undefined}
 
@@ -91,13 +74,7 @@ export function SettingsScreen() {
           <OfflineAccess />
           <AccountExport />
           <Security />
-          <div
-            ref={accountSection}
-            tabIndex={-1}
-            role="region"
-            aria-label={t('settings.account')}
-            className="scroll-mt-24"
-          >
+          <div role="region" aria-label={t('settings.account')}>
             <Account
               email={account.data.email}
               twoFactorOn={account.data.twoFactorEnabled === true}

@@ -658,8 +658,11 @@ test('a committed touch swipe deletes on release without a second tap', async ({
   await expect(page.locator('[data-swipe-action]:visible')).toHaveCount(0);
 });
 
-test('a committed touch pointer swipe deletes on release', async ({ page, browserName }) => {
-  test.skip(browserName !== 'webkit', 'Synthetic touch pointer fidelity is checked in WebKit.');
+test('a committed touch gesture deletes on release', async ({ page, browserName }, info) => {
+  test.skip(
+    info.project.name === 'desktop-interaction',
+    'The phone project covers Chromium touch.',
+  );
   await usePreferences(page, { locale: 'en', theme: 'dark' });
   await useFixtures(page, { decks: [deck], notes });
   const removed = new Set<string>();
@@ -674,9 +677,30 @@ test('a committed touch pointer swipe deletes on release', async ({ page, browse
   });
   await page.goto(`/notes?deckId=${deck.id}`);
   const row = page.getByRole('button', { name: /Question 1 Answer 1/ }).first();
-  await row.dispatchEvent('pointerdown', { pointerType: 'touch', clientX: 330, clientY: 150 });
-  await row.dispatchEvent('pointermove', { pointerType: 'touch', clientX: 90, clientY: 151 });
-  await row.dispatchEvent('pointerup', { pointerType: 'touch', clientX: 90, clientY: 151 });
+  if (browserName === 'chromium') {
+    await row.scrollIntoViewIfNeeded();
+    const box = (await row.boundingBox())!;
+    const session = await page.context().newCDPSession(page);
+    await session.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    const y = box.y + box.height / 2;
+    const start = box.x + box.width - 20;
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: start, y }],
+    });
+    for (let step = 1; step <= 8; step++) {
+      await session.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x: start - ((box.width - 40) * step) / 8, y }],
+      });
+    }
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await session.detach();
+  } else {
+    await row.dispatchEvent('pointerdown', { pointerType: 'touch', clientX: 330, clientY: 150 });
+    await row.dispatchEvent('pointermove', { pointerType: 'touch', clientX: 90, clientY: 151 });
+    await row.dispatchEvent('pointerup', { pointerType: 'touch', clientX: 90, clientY: 151 });
+  }
   await expect.poll(() => deleted).toBe(1);
   await expect(row).toHaveCount(0);
   await expect(page.locator('[data-direct-delete]')).toHaveCount(9);
@@ -911,12 +935,13 @@ test('partial swipe, reversal, cancel and failed commit preserve row geometry', 
   });
   await page.goto(`/notes?deckId=${deck.id}`);
   const row = page.getByRole('button', { name: /Question 1 Answer 1/ }).first();
+  const swipe = page.locator('.neu-swipe').filter({ has: row });
   const start = (await row.boundingBox())!;
-  const gesture = async (xs: number[], cancel = false) => {
+  const gesture = async (xs: number[], end = 'pointerup') => {
     await row.dispatchEvent('pointerdown', { pointerType: 'touch', clientX: 300, clientY: 150 });
     for (const x of xs)
       await row.dispatchEvent('pointermove', { pointerType: 'touch', clientX: x, clientY: 150 });
-    await row.dispatchEvent(cancel ? 'pointercancel' : 'pointerup', {
+    await (end === 'lostpointercapture' ? swipe : row).dispatchEvent(end, {
       pointerType: 'touch',
       clientX: xs.at(-1),
       clientY: 150,
@@ -928,11 +953,17 @@ test('partial swipe, reversal, cancel and failed commit preserve row geometry', 
     .poll(async () => Math.round((await row.boundingBox())!.width))
     .toBe(Math.round(start.width));
   await page.screenshot({ path: testInfo.outputPath('swipe-partial.png'), animations: 'disabled' });
+  await gesture([170], 'pointercancel');
+  await expect(swipe).toHaveAttribute('data-swipe-active', 'true');
+  await expect(swipe).toHaveAttribute('data-swipe-armed', 'false');
+  await expect.poll(async () => Math.round((await row.boundingBox())!.x - start.x)).toBe(-64);
   await gesture([340, 380]);
   await expect(page.locator('[data-swipe-action]:visible')).toHaveCount(0);
   await gesture([200, 260, 300]);
   await expect(page.locator('[data-swipe-action]:visible')).toHaveCount(0);
-  await gesture([220], true);
+  await gesture([220], 'pointercancel');
+  await expect(page.locator('[data-swipe-action]:visible')).toHaveCount(0);
+  await gesture([60], 'lostpointercapture');
   await expect(page.locator('[data-swipe-action]:visible')).toHaveCount(0);
   expect(attempts).toBe(0);
   await gesture([200, 100, 40]);

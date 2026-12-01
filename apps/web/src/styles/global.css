@@ -1578,23 +1578,64 @@
     opacity var(--dur-3) var(--ease-enter) var(--dur-1),
     transform var(--dur-3) var(--ease-enter) var(--dur-1);
 }
+.neu-swipe {
+  --swipe-top: 0px;
+  --swipe-bottom: 0px;
+}
+[data-first-note] > .neu-swipe {
+  --swipe-top: calc(var(--rad-4) - 1px);
+}
+[data-last-note] > .neu-swipe {
+  --swipe-bottom: calc(var(--rad-4) - 1px);
+}
+/* A local clip keeps the promoted surface and the action inside the list's inner corners. */
+:is([data-first-note], [data-last-note]) > .neu-swipe {
+  clip-path: inset(
+    0 round var(--swipe-top) var(--swipe-top) var(--swipe-bottom) var(--swipe-bottom)
+  );
+}
 .neu-swipe > [data-swipe-action] {
   visibility: hidden;
+  background: var(--fill-swipe-delete);
+  transition: visibility 0s var(--dur-2);
+}
+.neu-swipe > [data-swipe-action]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--fill-swipe-delete-armed);
+  opacity: 0;
+  transition: opacity var(--dur-1) var(--ease-enter);
 }
 .neu-swipe[data-swipe-active='true'] > [data-swipe-action] {
   visibility: visible;
+  transition-delay: 0s;
 }
 .neu-swipe[data-swipe-active='true'] [data-direct-delete] {
   visibility: hidden;
 }
-.neu-swipe[data-swipe-dragging='true'] > div {
+.neu-swipe-surface,
+.neu-swipe-icon {
+  transition:
+    transform var(--dur-2) var(--ease-enter),
+    opacity var(--dur-2) var(--ease-enter);
+}
+.neu-swipe-icon {
+  position: relative;
+  pointer-events: none;
+}
+.neu-swipe[data-swipe-dragging='true'] :is(.neu-swipe-surface, .neu-swipe-icon) {
   transition: none;
   /* Promote only the surface owned by the active pointer. Otherwise each
      transform can rerasterize the glass-backed row group during the gesture. */
   will-change: transform;
 }
-.neu-swipe[data-swipe-armed='true'] > [data-swipe-action] svg {
-  transform: scale(1.25);
+.neu-swipe[data-swipe-armed='true'] > [data-swipe-action]::before {
+  opacity: 1;
+}
+.neu-swipe[data-swipe-committing] {
+  opacity: 0;
+  pointer-events: none;
 }
 .neu-note-toggle-control {
   /* Match a native field's line, vertical padding and border without moving its label. */

@@ -58,9 +58,13 @@ test('validates and saves the weekday plan and language shares', async ({ page }
     },
   );
   await page.goto('/settings');
-  await page.getByRole('button', { name: 'Account', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Account', exact: true })).toBeFocused();
-  await page.getByRole('link', { name: 'Learning plan Study time by day and language' }).click();
+  const plan = page.getByRole('link', { name: 'Learning plan Study time by day and language' });
+  await expect(plan).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Account', exact: true })).toHaveCount(0);
+  const account = page.getByRole('region', { name: 'Account', exact: true });
+  await account.scrollIntoViewIfNeeded();
+  await expect(account).toBeInViewport();
+  await plan.click();
   await expect(
     page.getByRole('group', { name: 'Minutes by day' }).getByRole('button').first(),
   ).toHaveAccessibleName('Monday · 15 min');
