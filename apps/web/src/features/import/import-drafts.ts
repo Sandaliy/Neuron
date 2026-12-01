@@ -221,6 +221,11 @@ export function newImportDraft(accountId: string, deck = ''): ImportDraft {
   };
 }
 
+export function hasImportDraftContent({ delivery, preparation }: ImportDraft): boolean {
+  const { raw, left, right } = preparation;
+  return !!delivery || /\S/.test(raw) || /\S/.test(left) || /\S/.test(right);
+}
+
 export function importDraftVisit(accountId: string) {
   const epoch = accountEpoch();
   return () => {
@@ -277,6 +282,58 @@ export async function importDrafts(accountId: string): Promise<ImportDraft[]> {
       .sort(
         (a, b) => Number(b.id === active) - Number(a.id === active) || b.id.localeCompare(a.id),
       );
+  } finally {
+    db.close();
+  }
+}
+
+/** Selection keeps revisions intact; deletion checks the same revision as a save. */
+export async function manageSavedImportDraft(
+  draft: ImportDraft,
+  action: 'select' | 'delete',
+): Promise<void> {
+  const current = importDraftVisit(draft.accountId);
+  current();
+  const db = await openCollection(draft.accountId);
+  try {
+    current();
+    const tx = db.transaction('meta', 'readwrite');
+    const store = tx.objectStore('meta');
+    const done = committed(tx);
+    const key = `${IMPORT_DRAFT_PREFIX}${draft.id}`;
+    const read = store.get(key);
+    const active = action === 'delete' ? store.get(ACTIVE_DRAFT_KEY) : undefined;
+    read.onsuccess = () => {
+      try {
+        current();
+        const previous =
+          read.result?.format === 1
+            ? validateImportDraft(read.result, draft.accountId)
+            : validateHeader(read.result, draft.accountId);
+        if (previous.id !== draft.id || previous.revision !== draft.revision) {
+          tx.abort();
+          return;
+        }
+        if (!active) {
+          store.put(draft.id, ACTIVE_DRAFT_KEY);
+          return;
+        }
+        if (previous.delivery && !previous.delivery.summary) {
+          tx.abort();
+          return;
+        }
+        store.delete(key);
+        store.delete(preparationKey(draft.id));
+        store.delete(attemptKey(draft.id));
+        active.onsuccess = () => {
+          if (active.result === draft.id) store.delete(ACTIVE_DRAFT_KEY);
+        };
+      } catch {
+        tx.abort();
+      }
+    };
+    await done;
+    current();
   } finally {
     db.close();
   }

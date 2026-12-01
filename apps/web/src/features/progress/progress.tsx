@@ -333,31 +333,45 @@ export function Workload({
       <Card className="flex flex-col gap-16">
         {selected && hasReviews ? (
           <>
-            <div aria-live="polite" className="flex flex-col gap-8">
-              <strong className="text-17 font-medium text-primary">
+            <div aria-live="polite" className="flex flex-col gap-12">
+              <strong className="text-15 font-semibold text-primary">
                 {currentDay === 0 ? t('today.title') : dates.format(new Date(selected.date))}
               </strong>
-              <div className="flex flex-wrap items-baseline gap-x-16 gap-y-4">
-                <span className="inline-flex items-center gap-8 text-14 font-semibold text-primary">
-                  <span aria-hidden="true" className="size-12 shrink-0 rounded-full bg-accent" />
-                  {t('progress.forecastMinutes', { minutes: minutes(selected.minutes) })}
-                </span>
-                <span className="inline-flex items-center gap-8 text-14 text-secondary">
-                  <span
-                    aria-hidden="true"
-                    className="size-12 shrink-0 rounded-full border border-current"
-                  />
-                  {t(currentDay === 0 ? 'progress.minutesLeft' : 'progress.plannedMinutes', {
-                    minutes: minutes(selected.plannedMinutes),
-                  })}
-                </span>
-              </div>
+              <dl className="grid grid-cols-2 gap-12">
+                <div className="flex flex-col gap-4">
+                  <dt className="flex items-center gap-8 text-13 text-secondary">
+                    <span aria-hidden="true" className="size-8 shrink-0 bg-accent" />
+                    {t('progress.estimated')}
+                  </dt>
+                  <dd className="text-20 font-semibold tabular-nums text-primary">
+                    {t('plan.minuteValue', { minutes: minutes(selected.minutes) })}
+                  </dd>
+                </div>
+                <div className="flex flex-col gap-4 border-l border-subtle pl-12">
+                  <dt className="flex items-center gap-8 text-13 text-secondary">
+                    <span
+                      aria-hidden="true"
+                      className="size-8 shrink-0 border border-secondary bg-fill-neutral"
+                    />
+                    {t(currentDay === 0 ? 'progress.leftInPlan' : 'progress.planned')}
+                  </dt>
+                  <dd className="text-20 font-semibold tabular-nums text-primary">
+                    {t('plan.minuteValue', { minutes: minutes(selected.plannedMinutes) })}
+                  </dd>
+                </div>
+              </dl>
             </div>
             <div
               role="group"
               aria-label={t('progress.forecastHelp')}
-              className="grid grid-cols-7 gap-4"
+              className="relative grid grid-cols-7 gap-4"
             >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-8 h-96 border-b border-subtle"
+              >
+                <span className="absolute inset-x-0 top-1/2 border-t border-subtle" />
+              </span>
               {days.map((day, index) => {
                 const date = new Date(day.date);
                 const label = t(index === 0 ? 'progress.forecastToday' : 'progress.forecastDay', {
@@ -372,24 +386,22 @@ export function Workload({
                     aria-label={label}
                     aria-pressed={index === currentDay}
                     onClick={() => setOffset(index)}
-                    className="flex min-w-0 flex-col items-center gap-8 rounded-8 py-8 text-14 text-secondary hover:bg-raised aria-pressed:bg-fill-accent-quiet aria-pressed:font-semibold aria-pressed:text-accent"
+                    className="relative flex min-w-0 flex-col items-center gap-8 rounded-8 py-8 text-13 text-secondary hover:bg-raised focus-visible:outline-offset-[-2px] aria-pressed:bg-fill-accent-quiet aria-pressed:font-semibold aria-pressed:text-accent"
                   >
                     <span
                       aria-hidden="true"
-                      className="flex h-72 w-full max-w-56 items-end justify-center gap-4 border-b border-subtle px-4"
+                      className="flex h-96 w-full items-end justify-center gap-4 px-4"
                     >
                       <span
-                        className="w-full max-w-20 rounded-t-8 bg-accent"
+                        className="w-full max-w-16 rounded-t-[4px] bg-accent"
                         style={{ height: `${(100 * day.minutes) / max}%` }}
                       />
                       <span
-                        className={`w-full max-w-20 rounded-t-8 border border-b-0 border-secondary ${day.plannedMinutes === 0 ? 'invisible' : ''}`}
+                        className={`w-full max-w-16 rounded-t-[4px] border border-b-0 border-secondary bg-fill-neutral ${day.plannedMinutes === 0 ? 'invisible' : ''}`}
                         style={{ height: `${(100 * day.plannedMinutes) / max}%` }}
                       />
                     </span>
-                    <span aria-hidden="true">
-                      {index === 0 ? t('today.title') : weekdays.format(date)}
-                    </span>
+                    <span aria-hidden="true">{weekdays.format(date)}</span>
                   </button>
                 );
               })}

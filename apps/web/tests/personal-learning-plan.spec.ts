@@ -16,8 +16,11 @@ test('shows measured progress and changes the attribution group', async ({ page 
   await page
     .getByRole('button', { name: 'Dec 1 · estimated 7.7 min · planned 15 min' })
     .press('Enter');
-  await expect(page.getByText('Est. 7.7 min to review', { exact: true })).toBeVisible();
-  await expect(page.getByText('15 min planned', { exact: true })).toBeVisible();
+  const workload = page.getByRole('region', { name: 'Workload ahead' });
+  await expect(workload.getByText('Estimated review', { exact: true })).toBeVisible();
+  await expect(workload.getByText('7.7 min', { exact: true })).toBeVisible();
+  await expect(workload.getByText('Planned', { exact: true })).toBeVisible();
+  await expect(workload.getByText('15 min', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Overdue and recall' }).click();
   await expect(page.getByText('Estimated to clear by Dec 2', { exact: false })).toBeVisible();
   await page.getByRole('combobox', { name: 'Group progress by' }).selectOption('source');
@@ -55,7 +58,9 @@ test('validates and saves the weekday plan and language shares', async ({ page }
     },
   );
   await page.goto('/settings');
-  await page.getByRole('button', { name: 'Learning plan Study time by day and language' }).click();
+  await page.getByRole('button', { name: 'Account', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Account', exact: true })).toBeFocused();
+  await page.getByRole('link', { name: 'Learning plan Study time by day and language' }).click();
   await expect(
     page.getByRole('group', { name: 'Minutes by day' }).getByRole('button').first(),
   ).toHaveAccessibleName('Monday · 15 min');
@@ -96,6 +101,46 @@ test('validates and saves the weekday plan and language shares', async ({ page }
         languageShares: { de: 70, en: 25 },
       },
     });
+});
+
+test('language share changes across 100% keep the bottom of the editor in place', async ({
+  page,
+}) => {
+  await usePreferences(page, { theme: 'dark', locale: 'en' });
+  await useFixtures(page, {
+    decks: decksWithSettings({ d3: { targetLanguage: 'de' }, d7: { targetLanguage: 'en' } }),
+  });
+  await page.setViewportSize({ width: 320, height: 620 });
+  await page.goto('/settings/learning-plan');
+  await page.getByText('Split by language', { exact: true }).click();
+  await page.getByLabel('German (%)', { exact: true }).fill('59');
+  await page.getByLabel('English (%)', { exact: true }).fill('40');
+  const share = page.getByRole('slider', { name: 'Adjust German share' });
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await share.focus();
+  const geometry = () =>
+    share.evaluate((element) => ({
+      top: element.getBoundingClientRect().top,
+      position: window.scrollY,
+      extent: document.documentElement.scrollHeight,
+    }));
+  const before = await geometry();
+  expect(before.position).toBeGreaterThan(0);
+  await share.press('ArrowRight');
+  await expect(page.getByText('100% assigned')).toBeVisible();
+  expect(await geometry()).toEqual(before);
+  await share.press('ArrowRight');
+  await expect(page.getByText('Shares must add up to 100% or less.')).toBeVisible();
+  expect(await geometry()).toEqual(before);
+
+  const track = (await share.boundingBox())!;
+  const y = track.y + track.height / 2;
+  await page.mouse.move(track.x + track.width * 0.6, y);
+  await page.mouse.down();
+  await page.mouse.move(track.x + track.width * 0.3, y + 9, { steps: 6 });
+  await page.mouse.up();
+  expect(Number(await share.inputValue())).toBeLessThan(59);
+  expect(await geometry()).toEqual(before);
 });
 
 test('opens the current Card and marks a cancelled answer in history', async ({ page }) => {

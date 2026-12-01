@@ -1,7 +1,7 @@
 import { useBlocker } from '@tanstack/react-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { importDraftVisit, saveImportDraft } from './import-drafts';
+import { hasImportDraftContent, importDraftVisit, saveImportDraft } from './import-drafts';
 
 import type { ImportDraft, ImportPreparation } from './import-drafts';
 
@@ -18,9 +18,16 @@ export function useImportDraft(initial: ImportDraft) {
     initial.revision > 0 ? 'saved' : 'idle',
   );
   const [conflict, setConflict] = useState(false);
+  const hasPendingWork = useCallback(
+    () =>
+      version.current !== savedVersion.current &&
+      (current.current.revision > 0 || hasImportDraftContent(current.current)),
+    [],
+  );
 
   const persist = useCallback((): Promise<boolean> => {
     if (saving.current) return saving.current;
+    if (!hasPendingWork()) return Promise.resolve(true);
     const run = async () => {
       try {
         guard.current();
@@ -54,14 +61,14 @@ export function useImportDraft(initial: ImportDraft) {
     };
     saving.current = run();
     return saving.current;
-  }, []);
+  }, [hasPendingWork]);
 
   function replace(next: ImportDraft) {
     guard.current();
     current.current = { ...next, revision: current.current.revision };
     version.current++;
     setDraft(current.current);
-    setStatus('dirty');
+    setStatus(hasPendingWork() || saving.current ? 'dirty' : 'idle');
   }
   function edit(patch: Partial<ImportPreparation>) {
     replace({ ...current.current, preparation: { ...current.current.preparation, ...patch } });
@@ -75,15 +82,13 @@ export function useImportDraft(initial: ImportDraft) {
   }
 
   useEffect(() => {
-    if (status !== 'dirty' || version.current === savedVersion.current) return;
+    if (status !== 'dirty') return;
     const timer = setTimeout(() => void persist(), 350);
     return () => clearTimeout(timer);
   }, [draft, status, persist]);
 
   useEffect(() => {
-    const flush = () => {
-      if (version.current !== savedVersion.current) void persist();
-    };
+    const flush = () => void persist();
     window.addEventListener('pagehide', flush);
     document.addEventListener('visibilitychange', flush);
     return () => {
@@ -95,8 +100,7 @@ export function useImportDraft(initial: ImportDraft) {
   const unsaved = status === 'dirty' || status === 'saving' || status === 'failed';
   const navigation = useBlocker({
     withResolver: true,
-    shouldBlockFn: () =>
-      version.current !== savedVersion.current ? persist().then((ok) => !ok) : false,
+    shouldBlockFn: () => (saving.current || hasPendingWork() ? persist().then((ok) => !ok) : false),
     enableBeforeUnload: unsaved,
   });
 

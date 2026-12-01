@@ -1747,7 +1747,12 @@ test('offline PWA shell reload and reopening retain collection; API responses ar
       await check.click();
       await expect(updates.getByRole('status')).toHaveText('App is up to date.');
       updatedWorker = true;
-      await check.click();
+      const ready = updates.getByText('Update ready. Close all Neuron windows and reopen online.', {
+        exact: true,
+      });
+      // The browser can discover the worker on its own before the second press.
+      await Promise.race([check.click(), ready.waitFor()]);
+      await expect(ready).toBeVisible();
     }
     await expect
       .poll(() =>

@@ -145,8 +145,9 @@ stay inside the budget.
 
 ## Diagnosing a failed run
 
-For an intentional Library reference refresh, use an explicit update mode and a scoped selection:
-`pnpm --filter @neuron/web exec playwright test tests/screens.spec.ts --project=phone --project=desktop --grep library --update-snapshots=all`.
+Refresh visual references against the built app so production-only controls, such as the app update
+row in Settings, appear in the snapshots. Use an explicit update mode and a scoped selection:
+`pnpm --filter @neuron/web test:screens:ci tests/screens.spec.ts --project=phone --project=desktop --grep library --update-snapshots=all`.
 This captures the selected references even when a small new control fits the existing comparison
 tolerance. Inspect the images, then repeat the selection without the update flag. An explicit mode
 also prevents a following file path from being interpreted as the update mode.

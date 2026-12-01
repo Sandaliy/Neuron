@@ -26,6 +26,7 @@ import { Dialog, DialogBody, DialogFooter } from '../../ui/dialog';
 import { Disclosure } from '../../ui/disclosure';
 import { Spinner } from '../../ui/spinner';
 
+import { AppUpdates } from './app-updates';
 import { PendingCollections } from './pending-collections';
 import { PendingCreations, noteCreationsKey } from './pending-creations';
 import { PendingNotes } from './pending-notes';
@@ -252,6 +253,7 @@ export function OfflineAccess() {
               </div>
             </div>
           </Disclosure>
+          <AppUpdates />
         </div>
       </Card>
       {state.failure?.code === 'collection_pending_work' && (

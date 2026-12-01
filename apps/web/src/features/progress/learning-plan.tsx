@@ -338,7 +338,9 @@ function PlanForm({
                   >
                     <div className="col-span-2 flex items-baseline justify-between gap-8 text-15">
                       <span className="font-semibold text-primary">{name}</span>
-                      <span className="tabular-nums text-secondary">{minutesForLanguage}</span>
+                      <span className="shrink-0 tabular-nums text-secondary">
+                        {minutesForLanguage}
+                      </span>
                     </div>
                     <Range
                       data-plan-share=""
@@ -382,21 +384,27 @@ function PlanForm({
                 <strong className="font-semibold text-primary">{allocation(100)}</strong>
               </div>
             )}
-            {mode === 'allocated' && total !== 100 && (
+            {mode === 'allocated' && (
               <div
                 role="status"
-                className="flex min-h-44 items-center justify-between gap-8 py-8 text-15"
+                className="flex min-h-56 items-center justify-between gap-8 py-8 text-14"
               >
-                {total > 100 || total === 0 ? (
+                {total > 100 || total === 0 || total === 100 ? (
                   <span className={total > 100 ? 'text-error' : 'text-secondary'}>
-                    {t(total > 100 ? 'plan.tooMuch' : 'plan.addShare')}
+                    {t(
+                      total === 100
+                        ? 'plan.allAssigned'
+                        : total > 100
+                          ? 'plan.tooMuch'
+                          : 'plan.addShare',
+                    )}
                   </span>
                 ) : (
                   <>
                     <span className="text-secondary">
                       {t(remainderLabel, { share: 100 - total })}
                     </span>
-                    <strong className="font-semibold text-primary">
+                    <strong className="shrink-0 font-semibold tabular-nums text-primary">
                       {allocation(100 - total)}
                     </strong>
                   </>

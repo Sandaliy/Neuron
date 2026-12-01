@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { CalendarDays, UserRound } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 
 import { THEMES, isAcceptablePassword } from '@neuron/shared';
 import type { MessageKey, Theme } from '@neuron/shared';
@@ -17,6 +18,7 @@ import { useTheme } from '../../theme/use-theme';
 import { Button } from '../../ui/button';
 import { Card, GroupLabel, RowGroup } from '../../ui/card';
 import { DIALOG_FORM, Dialog, DialogBody, DialogFooter } from '../../ui/dialog';
+import { PageHeader } from '../../ui/page-header';
 import { Row, RowChevron } from '../../ui/row';
 import { Segmented } from '../../ui/segmented';
 import { ServerControls } from '../../ui/server-controls';
@@ -28,7 +30,6 @@ import { PasswordField } from '../auth/password-field';
 import { RecoveryCodes, heldCodes, releaseCodes } from '../auth/recovery-codes';
 
 import { AccountExport } from './account-export';
-import { AppUpdates } from './app-updates';
 import { OfflineAccess } from './offline-access';
 import { TotpEnrollment, TotpRemoval } from './totp';
 
@@ -44,37 +45,64 @@ import type { ReactNode } from 'react';
  */
 export function SettingsScreen() {
   const t = useTranslate();
-  const navigate = useNavigate();
   const account = useAccount();
+  const accountSection = useRef<HTMLDivElement>(null);
 
   return (
     <section data-screen="" className="flex flex-col gap-24">
-      <h1 className="font-display text-24 tracking-tight text-primary">{t('settings.title')}</h1>
+      <PageHeader
+        title={t('settings.title')}
+        actions={
+          account.data && (
+            <Button
+              aria-label={t('settings.account')}
+              className="w-44"
+              onClick={() => {
+                accountSection.current?.focus({ preventScroll: true });
+                accountSection.current?.scrollIntoView({ block: 'start' });
+              }}
+            >
+              <UserRound size={20} strokeWidth={1.5} aria-hidden="true" />
+            </Button>
+          )
+        }
+      />
 
       {account.isPending ? <SkeletonRows rows={6} /> : undefined}
 
       {account.data ? (
         <>
-          <Group title={t('settings.study')}>
-            <RowGroup>
-              <Row
-                standalone={false}
-                title={t('plan.title')}
-                subtitle={t('plan.settingsHint')}
-                trailing={<RowChevron />}
-                onClick={() => void navigate({ to: '/settings/learning-plan' })}
-              />
-            </RowGroup>
-          </Group>
+          <Link
+            to="/settings/learning-plan"
+            data-g="card"
+            data-row=""
+            className="flex min-h-96 items-center gap-16 rounded-24 border p-20 text-primary"
+          >
+            <span className="flex size-44 shrink-0 items-center justify-center rounded-12 bg-fill-accent-quiet text-accent">
+              <CalendarDays size={20} strokeWidth={1.5} aria-hidden="true" />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col gap-4">
+              <span className="text-20 font-semibold">{t('plan.title')}</span>
+              <span className="text-14 text-secondary">{t('plan.settingsHint')}</span>
+            </span>
+            <RowChevron />
+          </Link>
           <Appearance />
-          <AppUpdates />
           <OfflineAccess />
           <AccountExport />
           <Security />
-          <Account
-            email={account.data.email}
-            twoFactorOn={account.data.twoFactorEnabled === true}
-          />
+          <div
+            ref={accountSection}
+            tabIndex={-1}
+            role="region"
+            aria-label={t('settings.account')}
+            className="scroll-mt-24"
+          >
+            <Account
+              email={account.data.email}
+              twoFactorOn={account.data.twoFactorEnabled === true}
+            />
+          </div>
         </>
       ) : undefined}
     </section>
@@ -549,7 +577,7 @@ function Account({
         <Row
           standalone={false}
           title={t('auth.email.label')}
-          trailing={<span className="max-w-[55%] truncate text-13 text-tertiary">{email}</span>}
+          trailing={<span className="max-w-[55%] truncate text-13 text-secondary">{email}</span>}
         />
 
         <Row
