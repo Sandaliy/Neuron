@@ -86,7 +86,8 @@ export function TwoFactorScreen() {
   return (
     <AuthLayout
       title={t('auth.twoFactor.title')}
-      subtitle={usingBackup ? t('auth.twoFactor.recoveryCodes.title') : t('auth.twoFactor.scan')}
+      subtitle={usingBackup ? undefined : t('auth.twoFactor.signInHint')}
+      focusTitle
       footer={
         <Link to="/sign-in" className="text-tertiary underline underline-offset-4">
           {t('auth.signIn.title')}
@@ -95,7 +96,7 @@ export function TwoFactorScreen() {
     >
       {usingBackup ? (
         <form
-          className="flex flex-col gap-16"
+          className="neu-reveal flex flex-col gap-16"
           onSubmit={(event) => {
             event.preventDefault();
             void submitBackup();
@@ -133,14 +134,13 @@ export function TwoFactorScreen() {
           </Button>
         </form>
       ) : (
-        <div className="flex flex-col gap-16">
+        <div className="neu-reveal flex flex-col gap-16">
           <CodeInput
             label={t('auth.twoFactor.codeLabel')}
             value={code}
             onChange={setCode}
             onComplete={(value) => void submitCode(value)}
             invalid={error !== undefined}
-            autoFocus
           />
 
           {error ? (

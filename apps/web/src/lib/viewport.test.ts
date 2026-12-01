@@ -364,12 +364,17 @@ describe('tracking the visual viewport', () => {
     expect(reveal).not.toHaveBeenCalled();
   });
 
-  it('does not hide navigation for stale dimensions after blur', async () => {
+  it('holds the remaining inset through blur and lets it go as the keyboard closes', async () => {
     const { trackViewport } = await import('./viewport');
     stop = trackViewport();
     await report({ height: 476, offsetTop: 180 });
     (document.activeElement as HTMLElement).blur();
     await frame();
+    expect(document.documentElement.dataset['keyboard']).toBe('open');
+    expect(variables().inset).toBe('156px');
+    await report({ height: 714, offsetTop: 0 });
+    expect(document.documentElement.dataset['keyboard']).toBe('open');
+    await report({ height: 770 });
     expect(document.documentElement.dataset['keyboard']).toBe('closed');
     expect(variables().inset).toBe('0px');
   });

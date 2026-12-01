@@ -330,7 +330,9 @@ near the 60 Hz display cap are not evidence of a general production speedup.
 
 ## Motion rules
 
-Transform and opacity only for layout and entrances. Never height, width, top, left, or filter.
+Entrances and exits animate transform and opacity. Inline disclosures and the bounded typing layout
+also interpolate their height. A keyboard resize that would cover an action caps the layout
+immediately. Keep backdrop blur stationary during these layout changes.
 The bounded 160px Practice completion ring is the sole paint exception: its SVG stroke-dashoffset
 and numeric percentage advance together over `--dur-completion` (720 ms, the one duration outside
 the four), on `--ease-inout`, after the panel's own `--dur-2` entrance, without delaying controls.
@@ -353,12 +355,11 @@ fill `forwards`, because something on its way out has to stay where it ended unt
   for it. A Library folder is a query parameter, not a screen, and keeps its mounted tree.
 - Inside a Study or Practice sitting the next card's reading area comes in 20px from the right and
   Undo brings the previous one back from the left; the card surface stays put, so a sitting reads as
-  one card being turned. The learning screen itself does not move: its keyboard composition measures
-  it before Safari opens the keyboard.
-- Dialogs grow from 8px below at scale 0.96 over `--dur-3` on the arrival curve and leave to 0.97 over
-  `--dur-2`, with the scrim fading over `--dur-2` both ways. Portal/focus setup pauses the entrance
-  until its first ready frame, so mounting cannot consume it. The earlier 0.99 and 90ms were below
-  what an eye notices, so dialogs read as appearing and vanishing.
+  one card being turned. The frame stays anchored while the typing layout fits into the viewport
+  left by the keyboard. The field moves into a safe position before focus.
+- Dialogs grow from 8px below at scale 0.96 and leave towards 6px below at scale 0.98. Panel and scrim
+  use `--dur-3` in both directions. The portal band stays mounted through the exit. The panel takes
+  focus on entry so a text field does not open the keyboard during the entrance.
 - The app background stays stationary at every width. The scrim, glass surface and shadow provide
   depth without transforming the root or changing the containing block of fixed navigation.
 - Menus open out of their trigger: a 4px approach and scale 0.96 from Radix's collision-aware origin,
@@ -370,8 +371,8 @@ fill `forwards`, because something on its way out has to stay where it ended unt
   16px.
 - Every inline disclosure is `ui/disclosure.tsx`; native `<details>` is not used. The body grows on
   `grid-template-rows` from `0fr` to `1fr` over `--dur-3`, and its content fades in a `--dur-1` beat
-  behind the growth and leaves faster than the space closes. This is the one layout transition in the
-  system, bounded to a section of a card, and nothing in script reads the layout while it moves.
+  behind the growth and leaves faster than the space closes. A change to the contents of an open body
+  can animate its size. Toggling the disclosure cancels that animation so the grid owns the motion.
 - The learning card keeps a stable reading surface. Before reveal its prompt is vertically centered.
   Reveal moves the prompt upward using a measured transform over `--dur-learning`, draws a divider with
   scaleX/opacity, and introduces the answer below it. Prompts and answers step down in size past 40
@@ -421,18 +422,23 @@ phone's status area. It has no pointer interaction or viewport subscription.
 
 **A `position: fixed` element is placed against the layout viewport**, and the bottom navigation relies
 on that native Safari positioning. It does not receive a second browser-chrome translation. The viewport
-tracker is concerned with keyboard geometry: it measures the visual viewport only while a normal-scale
-editing control is focused, and publishes the remaining covered bottom area when Safari pans above the
-keyboard. Ordinary document forms are left to the browser's native focus scrolling; only a dialog body
-is scrolled by the app:
+tracker detects keyboard coverage at normal scale while an editable field is focused. It follows
+the remaining occlusion while Safari pans and briefly retains the geometry after blur while the
+keyboard retracts. Ordinary document forms use native focus scrolling. A dialog can reveal a field
+by scrolling its own body.
 
-| Variable                   | Is                                                       | Used by                                   |
-| -------------------------- | -------------------------------------------------------- | ----------------------------------------- |
-| `--keyboard-inset`         | The remaining covered bottom area for a focused keyboard | Dialog and keyboard-aware layout          |
-| `--chrome-inset`           | Always effectively zero for native fixed navigation      | Compatibility variable                    |
-| `--visual-viewport-height` | How tall the part on screen actually is                  | The band a dialog is centred in           |
-| `--visual-viewport-top`    | Where the part on screen starts                          | The top edge of that band                 |
-| `data-keyboard` on `html`  | `open` or `closed`                                       | Anything that hides or tightens for a key |
+| Variable                   | Is                                                  | Used by                                    |
+| -------------------------- | --------------------------------------------------- | ------------------------------------------ |
+| `--keyboard-inset`         | The remaining covered bottom area with a keyboard   | Dialog and keyboard-aware layout           |
+| `--keyboard-accessory`     | Extra clearance for the iOS floating input toolbar  | Dialogs, toasts, authentication and typing |
+| `--chrome-inset`           | Always effectively zero for native fixed navigation | Compatibility variable                     |
+| `--visual-viewport-height` | How tall the part on screen actually is             | The band a dialog is centred in            |
+| `--visual-viewport-top`    | Where the part on screen starts                     | The top edge of that band                  |
+| `data-keyboard` on `html`  | `open` or `closed`                                  | Anything that hides or tightens for a key  |
+
+Signed-out forms share a branded frame centred within the small viewport. When the keyboard opens,
+the document gains scroll room below it without recentering the form under the focused field.
+Sign-in hands focus to the two-factor heading. The code input opens the keypad when activated.
 
 The tab bar's own offset is `max(safe-area-inset-bottom - 12px, 8px)`, not the safe area plus a gap. A
 phone's home indicator occupies 34 pixels and a floating bar is meant to sit close to it, the way the

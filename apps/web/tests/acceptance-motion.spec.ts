@@ -196,7 +196,7 @@ test('security panel entrance has intermediate frames and keeps focus and action
               top: panel.getBoundingClientRect().top,
               elapsed: performance.now() - start,
             });
-          if (performance.now() - start < 350) requestAnimationFrame(sample);
+          if (performance.now() - start < 450) requestAnimationFrame(sample);
           else resolve();
         };
         requestAnimationFrame(sample);
@@ -211,7 +211,7 @@ test('security panel entrance has intermediate frames and keeps focus and action
   // rather than assuming a rendering frequency; Chromium FPS budgets are separate.
   expect(frames[0]!.opacity).toBeLessThanOrEqual(0.01);
   expect(frames.some((frame) => frame.opacity > 0.01 && frame.opacity < 0.99)).toBe(true);
-  expect(frames.at(-1)!.opacity).toBe(1);
+  await expect(page.getByRole('dialog')).toHaveCSS('opacity', '1');
   await expect(page.getByRole('dialog')).toBeFocused();
   await page.getByLabel('Current password', { exact: true }).focus();
   await page.evaluate(() => {
@@ -227,6 +227,19 @@ test('security panel entrance has intermediate frames and keeps focus and action
   expect(action!.y + action!.height).toBeLessThanOrEqual(516);
   await page.getByLabel('New password', { exact: true }).focus();
   await expect(page.getByLabel('New password', { exact: true })).toBeFocused();
-  await page.keyboard.press('Escape');
+  const exit = await page.getByRole('dialog').evaluate(async (panel) => {
+    panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    const opacity: number[] = [];
+    await new Promise<void>((resolve) => {
+      function sample() {
+        if (!panel.isConnected) return resolve();
+        opacity.push(Number(getComputedStyle(panel).opacity));
+        requestAnimationFrame(sample);
+      }
+      requestAnimationFrame(sample);
+    });
+    return opacity;
+  });
+  expect(exit.some((opacity) => opacity > 0.01 && opacity < 0.99)).toBe(true);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });

@@ -494,6 +494,7 @@ export function StudyScreen({
       data-screen=""
       data-learning-screen=""
       data-typing-ready={typingReady || undefined}
+      data-typing-session={!!typedAnswer || undefined}
       className="neu-session flex flex-col gap-16"
     >
       <ModeHeader
@@ -541,6 +542,7 @@ export function StudyScreen({
           <LearningCard
             key={`${current.id}:${interaction}`}
             identity={current.id}
+            typingReady={typingReady}
             answerFocused={current.direction === 'listening'}
             context={t(`study.direction.${current.direction}`)}
             prompt={

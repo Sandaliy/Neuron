@@ -224,6 +224,7 @@ for (const screen of ['Study', 'Practice'] as const)
         });
         window.visualViewport!.dispatchEvent(new Event('resize'));
       });
+      await expect(page.locator('html')).toHaveAttribute('data-keyboard', 'open');
       await expect(page.locator('.neu-learning-surface')).toHaveCSS('backdrop-filter', 'none');
       await expect(page.locator('[data-collection-backdrop]')).not.toHaveCSS(
         'backdrop-filter',
@@ -240,7 +241,7 @@ for (const screen of ['Study', 'Practice'] as const)
           window.visualViewport!.dispatchEvent(new Event('resize'));
         }, 250);
       });
-      const reveal = await finishLearningFrames(page);
+      const reveal = await finishLearningFrames(page, 750);
       if (profile && beforeMetrics) {
         const after = await profile.send('Performance.getMetrics');
         const value = (metrics: typeof after, name: string) =>
@@ -432,15 +433,14 @@ async function beginLearningFrames(page: Page) {
         text: string;
         answer: boolean;
       }[];
-      stopFrames: boolean;
+      learningFrameRequest: number;
     };
     target.learningFrames = [];
-    target.stopFrames = false;
     const sample = (time: number) => {
       const reading = document.querySelector('.neu-learning-reading');
       const prompt = document.querySelector('.neu-learning-prompt');
-      if (reading && prompt)
-        target.learningFrames.push({
+      if (reading && prompt) {
+        const frame = {
           time,
           top: prompt.getBoundingClientRect().top,
           bottom: (
@@ -449,8 +449,20 @@ async function beginLearningFrames(page: Page) {
           ).getBoundingClientRect().bottom,
           text: reading.textContent ?? '',
           answer: !!reading.querySelector('.neu-learning-answer, .neu-answer-focused'),
-        });
-      if (!target.stopFrames) requestAnimationFrame(sample);
+        };
+        const prior = target.learningFrames.at(-1);
+        // Ignore duplicate callbacks for an unchanged frame. A change at the
+        // same timestamp still counts as a jump.
+        if (
+          prior?.time !== frame.time ||
+          prior.top !== frame.top ||
+          prior.bottom !== frame.bottom ||
+          prior.text !== frame.text ||
+          prior.answer !== frame.answer
+        )
+          target.learningFrames.push(frame);
+      }
+      target.learningFrameRequest = requestAnimationFrame(sample);
     };
     await new Promise<void>((resolve) =>
       requestAnimationFrame((time) => {
@@ -460,9 +472,9 @@ async function beginLearningFrames(page: Page) {
     );
   });
 }
-async function finishLearningFrames(page: Page) {
-  return page.evaluate(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 450));
+async function finishLearningFrames(page: Page, duration = 450) {
+  return page.evaluate(async (duration) => {
+    await new Promise((resolve) => setTimeout(resolve, duration));
     const target = window as unknown as {
       learningFrames: {
         time: number;
@@ -471,11 +483,11 @@ async function finishLearningFrames(page: Page) {
         text: string;
         answer: boolean;
       }[];
-      stopFrames: boolean;
+      learningFrameRequest: number;
     };
-    target.stopFrames = true;
+    cancelAnimationFrame(target.learningFrameRequest);
     return target.learningFrames;
-  });
+  }, duration);
 }
 
 test('Today hides obsolete Ready state until a confirmed answer is reconciled', async ({
@@ -843,7 +855,7 @@ test('opening a direction that progression opened a moment earlier refreshes qui
 
 for (const screen of ['Study', 'Practice'] as const)
   for (const reduced of [false, true])
-    test(`${screen} positions Typing before focus and keeps the learning frame anchored, reduced=${reduced}`, async ({
+    test(`${screen} positions Typing before focus and follows the usable keyboard area, reduced=${reduced}`, async ({
       page,
     }, info) => {
       await usePreferences(page, { locale: 'en', theme: 'dark' });
@@ -897,10 +909,16 @@ for (const screen of ['Study', 'Practice'] as const)
       const ready = await card.boundingBox();
       if (phone) {
         expect(ready!.height).toBeLessThan(normal!.height);
-        expect(ready!.height).toBeGreaterThan(130);
+        expect(ready!.height).toBeGreaterThanOrEqual(124);
       } else expect(Math.abs(ready!.height - normal!.height)).toBeLessThanOrEqual(16);
       const full = await page.evaluate(() => window.innerHeight);
-      const keyboardTop = full - 270;
+      const accessory = await page.evaluate(() =>
+        Number.parseFloat(
+          getComputedStyle(document.documentElement).getPropertyValue('--keyboard-accessory'),
+        ),
+      );
+      const reveal = page.getByRole('button', { name: 'Show answer', exact: true });
+      const session = page.locator('.neu-session');
       for (const [height, top] of [
         [full - 119, 40],
         [full - 340, 120],
@@ -922,18 +940,40 @@ for (const screen of ['Study', 'Practice'] as const)
         await expect
           .poll(async () => (await frame.boundingBox())?.height)
           .toBe(initialFrame!.height);
-        const now = await card.boundingBox();
-        expect(Math.abs(now!.height - ready!.height)).toBeLessThanOrEqual(2);
         expect((await frame.boundingBox())!.y).toBe(initialFrame!.y);
+        if (phone && full - height > 120) {
+          await expect(page.locator('html')).toHaveCSS('--visual-viewport-height', `${height}px`);
+          const usableBottom = top + height - accessory;
+          if (await session.evaluate((box) => box.scrollHeight > box.clientHeight + 1)) {
+            // In a short band the input and action can share a scroll box,
+            // but its hit area must still end above the keyboard.
+            await expect
+              .poll(
+                async () => (await input.boundingBox())!.y + (await input.boundingBox())!.height,
+              )
+              .toBeLessThanOrEqual(usableBottom - 8);
+            await reveal.scrollIntoViewIfNeeded();
+          }
+          await expect
+            .poll(async () => {
+              const action = (await reveal.boundingBox())!;
+              return action.y + action.height;
+            })
+            .toBeLessThanOrEqual(usableBottom - 8);
+        }
       }
+      await session.evaluate(async (box) => {
+        await Promise.all(box.getAnimations().map((animation) => animation.finished));
+      });
       const field = await input.boundingBox();
       const action = await page
         .getByRole('button', { name: 'Show answer', exact: true })
         .boundingBox();
       if (phone) {
-        expect(field!.y + field!.height).toBeLessThanOrEqual(keyboardTop - 8);
-        expect(keyboardTop - (action!.y + action!.height)).toBeGreaterThanOrEqual(0);
-        expect(keyboardTop - (action!.y + action!.height)).toBeLessThan(90);
+        const usableBottom = full - 340 + 70 - accessory;
+        expect(field!.y + field!.height).toBeLessThanOrEqual(usableBottom - 8);
+        expect(usableBottom - (action!.y + action!.height)).toBeGreaterThanOrEqual(8);
+        expect(usableBottom - (action!.y + action!.height)).toBeLessThan(90);
       } else expect(action!.y - (ready!.y + ready!.height)).toBeLessThan(24);
       expect(await input.evaluate((element) => getComputedStyle(element).fontSize)).toBe('16px');
       await page.screenshot({ path: info.outputPath(`typing-ready-${screen}-${reduced}.png`) });
@@ -987,10 +1027,21 @@ for (const screen of ['Study', 'Practice'] as const)
       await page.getByRole('button', { name: 'Type your answer', exact: true }).click();
       const input = page.getByLabel('Type your answer', { exact: true });
       await expect(input).toBeFocused();
+      await page.evaluate((visible) => {
+        Object.defineProperty(window.visualViewport!, 'height', {
+          configurable: true,
+          get: () => visible,
+        });
+        window.visualViewport!.dispatchEvent(new Event('resize'));
+      }, visibleTop);
+      await expect(page.locator('html')).toHaveAttribute('data-keyboard', 'open');
+      await page.locator('.neu-session').evaluate(async (session) => {
+        await Promise.all(session.getAnimations().map((animation) => animation.finished));
+      });
       const card = await page.locator('.neu-learning-card').boundingBox();
       const action = await page.getByRole('button', { name: 'Show answer' }).boundingBox();
       const field = await input.boundingBox();
-      expect(card!.height).toBeGreaterThan(height === 667 ? 125 : 290);
+      expect(card!.height).toBeGreaterThanOrEqual(height === 667 ? 124 : 290);
       expect(action!.y - (card!.y + card!.height)).toBeLessThan(24);
       expect(visibleTop - (action!.y + action!.height)).toBeGreaterThanOrEqual(0);
       expect(visibleTop - (action!.y + action!.height)).toBeLessThan(90);

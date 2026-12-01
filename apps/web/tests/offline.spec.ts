@@ -2205,6 +2205,7 @@ test('sign-out in one tab removes ordinary offline access in the other tab', asy
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(second).toHaveURL(/sign-in/);
+  await expect(second.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   await context.setOffline(false);
   await second.goto('/library');
   await expect(second).toHaveURL(/sign-in/);

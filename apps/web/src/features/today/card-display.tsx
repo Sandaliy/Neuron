@@ -1,3 +1,5 @@
+import { useMemo } from 'react';
+
 import { PRACTICE_FIELDS, practiceFieldLabel, practiceValue } from '@neuron/shared';
 import type { Note, PlannedCard, MessageKey } from '@neuron/shared';
 
@@ -73,8 +75,9 @@ export function CardDisplaySetup({
   readonly onChange: (value: CardDisplay) => void;
 }) {
   const t = useTranslate();
-  const available = SUPPORT_FIELDS.filter((field) =>
-    notes.some((note) => populatedSupport(note, field)),
+  const available = useMemo(
+    () => SUPPORT_FIELDS.filter((field) => notes.some((note) => populatedSupport(note, field))),
+    [notes],
   );
   if (!available.length) return null;
   return (

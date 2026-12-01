@@ -19,6 +19,10 @@ const CHROME_INSET = '--chrome-inset';
 
 /** Below this, a shrunken viewport is a browser bar rather than a keyboard. */
 const KEYBOARD_THRESHOLD_PX = 120;
+const KEYBOARD_CLOSE_THRESHOLD_PX = 72;
+// Safari may finish moving the keyboard after the field has already blurred.
+const BLUR_SETTLE_MS = 500;
+const EDITOR_SCROLL_BOX = '[data-dialog-body], [data-learning-screen][data-typing-session]';
 
 /**
  * Movement smaller than this is not a state change.
@@ -32,6 +36,19 @@ const KEYBOARD_THRESHOLD_PX = 120;
 const NOISE_PX = 3;
 
 let keyboardWasOpen = false;
+let blurUntil = 0;
+let blurTimer: ReturnType<typeof setTimeout> | undefined;
+let revealTimer: ReturnType<typeof setTimeout> | undefined;
+const keyboardListeners = new Set<(open: boolean) => void>();
+
+export function keyboardIsOpen(): boolean {
+  return keyboardWasOpen;
+}
+
+export function onKeyboardChange(listener: (open: boolean) => void): () => void {
+  keyboardListeners.add(listener);
+  return () => keyboardListeners.delete(listener);
+}
 
 /*
  * What the document is currently carrying. A custom property written on the
@@ -61,15 +78,17 @@ function measure(): void {
   }
 
   const heightLoss = Math.max(0, Math.round(window.innerHeight - visual.height));
-  const covered = Math.max(0, Math.round(heightLoss - visual.offsetTop));
+  const visualTop = Math.max(0, Math.round(visual.offsetTop));
+  const covered = Math.max(0, heightLoss - visualTop);
   const focused = document.activeElement;
-  const editing =
-    focused instanceof HTMLElement &&
-    focused.matches(
-      'input:not([type="checkbox"]):not([type="radio"]), textarea, [contenteditable="true"]',
-    );
+  const editing = isEditor(focused);
+  const closing = keyboardWasOpen && performance.now() < blurUntil;
+  const normalScale = Math.abs((visual.scale ?? 1) - 1) < 0.01;
   // Panning changes offsetTop, not keyboard size. Pinch zoom is not a keyboard.
-  const keyboardOpen = editing && (visual.scale ?? 1) === 1 && heightLoss > KEYBOARD_THRESHOLD_PX;
+  const keyboardOpen =
+    normalScale &&
+    (editing || closing) &&
+    heightLoss > (keyboardWasOpen ? KEYBOARD_CLOSE_THRESHOLD_PX : KEYBOARD_THRESHOLD_PX);
   const root = document.documentElement;
 
   /*
@@ -77,13 +96,16 @@ function measure(): void {
    * lifted itself by the height of Safari's toolbar would sit halfway up the
    * screen for no reason.
    */
-  const keyboard = keyboardOpen ? covered : 0;
+  const keyboard = settle(keyboardOpen ? covered : 0, published.keyboard);
   const chrome = 0; // Native fixed navigation already follows Safari's chrome.
-  const height = settle(Math.round(visual.height), published.height);
+  const height = settle(
+    Math.round(normalScale ? visual.height : window.innerHeight),
+    published.height,
+  );
   // A panned visual viewport only matters to an open keyboard dialog. Leaving
   // this at zero while Safari's chrome moves avoids a document-wide style write
   // on every ordinary scroll event.
-  const top = settle(keyboardOpen ? Math.max(0, Math.round(visual.offsetTop)) : 0, published.top);
+  const top = settle(keyboardOpen ? visualTop : 0, published.top);
 
   if (keyboard !== published.keyboard) {
     published.keyboard = keyboard;
@@ -95,7 +117,8 @@ function measure(): void {
     root.style.setProperty(CHROME_INSET, `${chrome}px`);
   }
 
-  if (height !== published.height) {
+  const heightChanged = height !== published.height;
+  if (heightChanged) {
     published.height = height;
     root.style.setProperty(VIEWPORT_HEIGHT, `${height}px`);
   }
@@ -115,10 +138,27 @@ function measure(): void {
      */
     root.dataset['keyboard'] = keyboardOpen ? 'open' : 'closed';
 
-    if (keyboardOpen) {
-      revealFocused();
-    }
+    if (keyboardOpen) revealFocused();
+    for (const listener of keyboardListeners) listener(keyboardOpen);
   }
+  if (keyboardOpen && editing && heightChanged && focused.closest(EDITOR_SCROLL_BOX)) {
+    // Let the scroll box settle before reading layout again. Opening the
+    // keyboard often delivers another geometry sample after the first reveal.
+    clearTimeout(revealTimer);
+    revealTimer = setTimeout(revealFocused, 90);
+  }
+}
+
+function isEditor(element: Element | null): element is HTMLElement {
+  if (!(element instanceof HTMLElement)) return false;
+  if (element instanceof HTMLInputElement)
+    return (
+      !element.readOnly &&
+      !element.disabled &&
+      ['text', 'search', 'email', 'tel', 'url', 'password', 'number'].includes(element.type)
+    );
+  if (element instanceof HTMLTextAreaElement) return !element.readOnly && !element.disabled;
+  return element.isContentEditable;
 }
 
 /**
@@ -146,7 +186,7 @@ function onViewportEvent(): void {
   schedule();
 }
 
-/** Reveal only a dialog's inner field group; the browser owns page focus. */
+/** Reveal the editor in its own scroll box. The browser owns document focus scrolling. */
 function revealFocused(): void {
   const focused = document.activeElement;
 
@@ -159,7 +199,7 @@ function revealFocused(): void {
   }
 
   const group = focused.closest('[data-field]') ?? focused;
-  const box = group.closest('[data-dialog-body]');
+  const box = group.closest(EDITOR_SCROLL_BOX);
 
   if (box instanceof HTMLElement) {
     scrollWithin(box, group);
@@ -207,10 +247,23 @@ function scrollWithin(box: HTMLElement, target: Element): void {
 let watching = false;
 
 function onFocusIn(): void {
-  onViewportEvent();
+  if (isEditor(document.activeElement)) {
+    blurUntil = 0;
+    clearTimeout(blurTimer);
+  }
+  schedule();
   if (keyboardWasOpen) {
     revealFocused();
   }
+}
+
+function onFocusOut(event: FocusEvent): void {
+  if (keyboardWasOpen && isEditor(event.target instanceof Element ? event.target : null)) {
+    blurUntil = performance.now() + BLUR_SETTLE_MS;
+    clearTimeout(blurTimer);
+    blurTimer = setTimeout(schedule, BLUR_SETTLE_MS);
+  }
+  schedule();
 }
 
 /**
@@ -230,6 +283,10 @@ export function trackViewport(): () => void {
 
   watching = true;
 
+  const ios =
+    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (ios) document.documentElement.dataset['keyboardPlatform'] = 'ios';
   measure();
 
   visual.addEventListener('resize', onViewportEvent);
@@ -240,7 +297,7 @@ export function trackViewport(): () => void {
   // Moving between two fields with the keyboard already open resizes nothing,
   // so the reveal has to hang off focus as well.
   document.addEventListener('focusin', onFocusIn);
-  document.addEventListener('focusout', onViewportEvent);
+  document.addEventListener('focusout', onFocusOut);
   window.addEventListener('resize', onViewportEvent);
   window.addEventListener('pageshow', onViewportEvent);
   document.addEventListener('visibilitychange', onViewportEvent);
@@ -254,7 +311,7 @@ export function trackViewport(): () => void {
     visual.removeEventListener('resize', onViewportEvent);
     visual.removeEventListener('scroll', onViewportEvent);
     document.removeEventListener('focusin', onFocusIn);
-    document.removeEventListener('focusout', onViewportEvent);
+    document.removeEventListener('focusout', onFocusOut);
     window.removeEventListener('resize', onViewportEvent);
     window.removeEventListener('pageshow', onViewportEvent);
     document.removeEventListener('visibilitychange', onViewportEvent);
@@ -264,6 +321,10 @@ export function trackViewport(): () => void {
     document.documentElement.style.removeProperty(VIEWPORT_HEIGHT);
     document.documentElement.style.removeProperty(VIEWPORT_TOP);
     delete document.documentElement.dataset['keyboard'];
+    delete document.documentElement.dataset['keyboardPlatform'];
+    clearTimeout(blurTimer);
+    clearTimeout(revealTimer);
+    blurUntil = 0;
 
     published = { keyboard: -1, chrome: -1, height: -1, top: -1 };
     keyboardWasOpen = false;
