@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
@@ -11,6 +12,14 @@ const webRequire = createRequire(new URL('../apps/web/package.json', import.meta
 const configRequire = createRequire(webRequire.resolve('@vercel/config/v1'));
 const { convertRewrites } = configRequire('@vercel/routing-utils');
 const { routes } = webRequire('@vercel/config/v1');
+
+test('required CI uses a pinned browser image for the installed Playwright version', () => {
+  const { version } = webRequire('@playwright/test/package.json');
+  const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  const image = workflow.match(/&playwright-image (\S+)/)?.[1];
+  assert.equal(image?.split('@')[0], `mcr.microsoft.com/playwright:v${version}-noble`);
+  assert.match(image, /@sha256:[0-9a-f]{64}$/);
+});
 
 test('the Drizzle loader transforms TypeScript with its patched esbuild dependency', async () => {
   const source = `

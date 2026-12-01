@@ -248,7 +248,12 @@ jobs:
   sync-chaos:
     name: Offline sync faults
     runs-on: ubuntu-latest
+    container:
+      image: &playwright-image mcr.microsoft.com/playwright:v1.62.1-noble@sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e
+      options: --ipc=host
     timeout-minutes: 8
+    env:
+      DATABASE_URL_TEST_WS_PROXY: postgres-websocket/v1
 
     services:
       postgres:
@@ -256,8 +261,6 @@ jobs:
         env:
           POSTGRES_DB: neuron
           POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
         options: >-
           --health-cmd "pg_isready -U postgres -d neuron"
           --health-interval 5s
@@ -267,8 +270,6 @@ jobs:
         image: ghcr.io/neondatabase/wsproxy:latest
         env:
           ALLOW_ADDR_REGEX: '^postgres:5432$'
-        ports:
-          - 5433:80
         options: >-
           --health-cmd "curl --fail http://localhost:2112/metrics"
           --health-interval 5s
@@ -292,17 +293,26 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Prepare the test database
+        working-directory: apps/api
         run: |
-          psql postgresql://postgres:postgres@localhost:5432/neuron -v ON_ERROR_STOP=1 \
-            -c "create database neuron_test" \
-            -c "create role neuron_app with login password 'runtimeapp123' noinherit nosuperuser nocreatedb nocreaterole nobypassrls" \
-            -c "create role neuron_auth with login password 'runtimeauth123' noinherit nosuperuser nocreatedb nocreaterole nobypassrls"
+          node --input-type=module <<'JS'
+          import { neonConfig, Pool } from '@neondatabase/serverless';
+
+          neonConfig.wsProxy = process.env.DATABASE_URL_TEST_WS_PROXY;
+          neonConfig.useSecureWebSocket = false;
+          neonConfig.pipelineConnect = false;
+          const pool = new Pool({ connectionString: 'postgresql://postgres:postgres@postgres:5432/neuron' });
+          try {
+            await pool.query('create database neuron_test');
+            await pool.query("create role neuron_app with login password 'runtimeapp123' noinherit nosuperuser nocreatedb nocreaterole nobypassrls");
+            await pool.query("create role neuron_auth with login password 'runtimeauth123' noinherit nosuperuser nocreatedb nocreaterole nobypassrls");
+          } finally {
+            await pool.end();
+          }
+          JS
 
       - name: Build
         run: pnpm build
-
-      - name: Install Chromium for sync chaos
-        run: pnpm --filter @neuron/web exec playwright install --with-deps chromium
 
       - name: Test deterministic offline sync faults
         id: sync-chaos
@@ -313,7 +323,6 @@ jobs:
           DATABASE_URL_TEST: postgresql://postgres:postgres@postgres:5432/neuron_test
           DATABASE_URL: postgresql://neuron_app:runtimeapp123@postgres:5432/neuron
           DATABASE_URL_AUTH: postgresql://neuron_auth:runtimeauth123@postgres:5432/neuron
-          DATABASE_URL_TEST_WS_PROXY: localhost:5433/v1
 
       - name: Keep sync chaos failure evidence
         if: ${{ failure() && steps.sync-chaos.outcome == 'failure' }}
@@ -356,6 +365,7 @@ jobs:
     uses: ./.github/workflows/browser-interaction.yml
     with:
       project: phone-interaction
+      playwright-image: *playwright-image
       full: ${{ needs.browser-selection.outputs.full == 'true' }}
       files: ${{ needs.browser-selection.outputs.files }}
 
@@ -365,6 +375,7 @@ jobs:
     uses: ./.github/workflows/browser-interaction.yml
     with:
       project: desktop-interaction
+      playwright-image: *playwright-image
       full: ${{ needs.browser-selection.outputs.full == 'true' }}
       files: ${{ needs.browser-selection.outputs.files }}
 
