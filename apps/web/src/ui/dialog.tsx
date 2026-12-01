@@ -80,24 +80,6 @@ export function Dialog({
     }
   }, []);
 
-  /*
-   * The screen behind the dialog is not inside this component, so the push back
-   * is an attribute on the document that the stylesheet acts on. Removed on
-   * unmount as well as on close, or a dialog torn down while open would leave
-   * the app scaled down for good.
-   */
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-
-    document.documentElement.dataset['dialog'] = 'open';
-
-    return () => {
-      delete document.documentElement.dataset['dialog'];
-    };
-  }, [open]);
-
   useEffect(() => {
     if (!open || !dismissable || !onOpenChange) return;
 
@@ -122,7 +104,7 @@ export function Dialog({
           reaches the scrim and dismisses it exactly as a press on the scrim
           does.
         */}
-        <div data-dialog-band="">
+        <div data-dialog-band="" data-state={open ? 'open' : 'closed'}>
           <RadixDialog.Content
             ref={attachContent}
             data-g="panel"

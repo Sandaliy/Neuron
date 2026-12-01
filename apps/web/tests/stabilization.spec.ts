@@ -584,7 +584,9 @@ test('practice persists rounds across reload without schedule writes', async ({
   await page.reload();
   await expect(page.getByText('Practice complete', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Exit Practice', exact: true }).click();
-  await page.getByRole('button', { name: 'Resume practice', exact: true }).click();
+  await expect(page.getByText('0 still learning', { exact: true })).toBeVisible();
+  await page.screenshot({ animations: 'disabled', path: testInfo.outputPath('deck-complete.png') });
+  await page.getByRole('button', { name: 'View results', exact: true }).click();
   await expect(page.getByText('Practice complete', { exact: true })).toBeVisible();
   await expect(page.getByRole('img').getByText('100%', { exact: true })).toBeVisible();
   await page.screenshot({
@@ -632,17 +634,23 @@ test('caught-up Today state explains when the next review returns', async ({ pag
   await expect(page.getByRole('button', { name: 'Adjust', exact: true })).toHaveCount(0);
 });
 
-test('a committed touch swipe deletes on release without a second tap', async ({ page }) => {
+test('swiping the last Note shows the empty Deck throughout revalidation', async ({
+  page,
+}, testInfo) => {
   await usePreferences(page, { locale: 'en', theme: 'dark' });
-  await useFixtures(page, { decks: [deck], notes });
-  const removed = new Set<string>();
-  await page.route('**/api/notes?**', (route) =>
-    route.fulfill({ json: { items: notes.filter((note) => !removed.has(note.id)) } }),
-  );
   let deleted = 0;
+  const refresh = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  await useFixtures(page, { decks: [deck], notes: [notes[0]!] });
+  await page.route('**/api/notes?**', async (route) => {
+    if (deleted) {
+      refresh.resolve();
+      await release.promise;
+    }
+    await route.fulfill({ json: { items: deleted ? [] : [notes[0]!] } });
+  });
   await page.route(`**/api/notes/${notes[0]!.id}`, (route) => {
     deleted += 1;
-    removed.add(notes[0]!.id);
     return route.fulfill({ json: { deleted: true } });
   });
   await page.goto(`/notes?deckId=${deck.id}`);
@@ -656,6 +664,15 @@ test('a committed touch swipe deletes on release without a second tap', async ({
   await expect(row).toHaveCount(0);
   await expect.poll(() => deleted).toBe(1);
   await expect(page.locator('[data-swipe-action]:visible')).toHaveCount(0);
+  await refresh.promise;
+  try {
+    await expect(page.getByText('Nothing in here yet', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Start practice', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('status', { name: 'Loading', exact: true })).toHaveCount(0);
+    await page.screenshot({ animations: 'disabled', path: testInfo.outputPath('deck-empty.png') });
+  } finally {
+    release.resolve();
+  }
 });
 
 test('a committed touch gesture deletes on release', async ({ page, browserName }, info) => {

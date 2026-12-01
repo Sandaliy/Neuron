@@ -237,6 +237,7 @@
      * a browser with no visual viewport to ask.
      */
     --keyboard-inset: 0px;
+    --keyboard-accessory: 0px;
     --visual-viewport-height: 100svh;
     --visual-viewport-top: 0px;
 
@@ -246,6 +247,11 @@
     background-color: var(--bg-canvas);
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  html[data-keyboard-platform='ios'] {
+    /* Safari can leave the floating form toolbar inside the reported viewport. */
+    --keyboard-accessory: 48px;
   }
 
   body {
@@ -909,6 +915,21 @@
     margin: auto;
   }
 
+  [data-keyboard='open'] [data-dialog-band] {
+    padding-bottom: calc(var(--u-4) + var(--keyboard-accessory));
+  }
+
+  /* Radix Presence sees the portal's direct child. Keep the band around
+     for the panel's exit and release its hit area immediately. */
+  [data-dialog-band][data-state='closed'] {
+    animation: neu-dialog-band-out var(--dur-3) linear forwards;
+    pointer-events: none;
+  }
+
+  [data-dialog-band][data-state='closed'] > * {
+    pointer-events: none !important;
+  }
+
   /*
    * A field is a label, a control, and the sentence underneath it. That whole
    * group is what has to be on screen, and the margin is the room left around
@@ -961,8 +982,8 @@
   }
 
   [data-keyboard='open'] [data-toasts] {
-    translate: 0 calc(-1 * var(--keyboard-inset));
-    padding-bottom: 8px;
+    translate: 0 calc(-1 * (var(--keyboard-inset) + var(--keyboard-accessory)));
+    padding-bottom: var(--u-2);
   }
 
   /*
@@ -973,13 +994,10 @@
    * back from.
    */
   [data-keyboard='open'] [data-g='tabbar'] {
+    opacity: 0;
+    transform: translateY(var(--u-2));
     visibility: hidden;
     pointer-events: none;
-  }
-
-  [data-keyboard='open'] [data-toasts] {
-    bottom: var(--keyboard-inset);
-    padding-bottom: var(--u-4);
   }
 
   @media (hover: none) {
@@ -1099,7 +1117,14 @@
   }
   to {
     opacity: 0;
-    transform: scale(0.97);
+    transform: translate3d(0, 6px, 0) scale(0.98);
+  }
+}
+
+@keyframes neu-dialog-band-out {
+  from,
+  to {
+    opacity: 1;
   }
 }
 
@@ -1241,7 +1266,7 @@
 }
 
 @utility neu-scrim-in {
-  animation: neu-fade var(--dur-2) var(--ease-inout) backwards;
+  animation: neu-fade var(--dur-3) var(--ease-inout) backwards;
 }
 
 /*
@@ -1258,7 +1283,7 @@
 }
 
 @utility neu-panel-out {
-  animation: neu-panel-out var(--dur-2) var(--ease-exit) forwards;
+  animation: neu-panel-out var(--dur-3) var(--ease-exit) forwards;
 }
 
 @utility neu-reveal {
@@ -1409,7 +1434,7 @@
 }
 
 @utility neu-scrim-out {
-  animation: neu-fade var(--dur-2) var(--ease-exit) reverse forwards;
+  animation: neu-fade var(--dur-3) var(--ease-exit) reverse forwards;
 }
 
 @keyframes neu-menu-in {
@@ -1458,9 +1483,24 @@
   animation: neu-reveal var(--dur-learning) var(--ease-enter) backwards;
 }
 
-/* Learning stays in the layout viewport. Typed focus is placed in a safe
- * composition before Safari opens the keyboard; the frame never follows its
- * intermediate visual-viewport samples. */
+.neu-auth {
+  padding-bottom: var(--keyboard-inset);
+}
+.neu-auth-frame {
+  min-height: 100svh;
+  justify-content: center;
+  padding-top: calc(var(--safe-top) + var(--u-4));
+  padding-bottom: calc(var(--safe-bottom) + clamp(24px, 7svh, 64px));
+}
+[data-keyboard='open'] .neu-auth {
+  padding-bottom: calc(var(--keyboard-inset) + var(--keyboard-accessory));
+}
+.neu-auth-in {
+  animation: neu-reveal var(--dur-3) var(--ease-enter) backwards;
+}
+
+/* The learning frame stays anchored. Only the sitting inside it fits to
+ * the usable part of the visual viewport while the keyboard is present. */
 [data-shell-content]:has([data-learning-screen]) {
   position: fixed;
   top: 0;
@@ -1489,10 +1529,35 @@
 }
 @media (max-width: 639px) {
   .neu-session[data-typing-ready] {
-    /* Reserve the native keyboard's band before focus. The input and action
-     * remain above it; the card uses all of the remaining learning area. */
-    padding-bottom: clamp(260px, 36svh, 340px);
+    /* Place the input above the likely keyboard before calling focus.
+       The visual viewport takes over as soon as it reports a keyboard. */
+    height: calc(
+      100% - clamp(258px, 36svh, 345px) - var(--keyboard-accessory) + var(--safe-bottom)
+    );
     --learning-space: 8px;
+  }
+}
+@media (max-width: 639px), (pointer: coarse) {
+  .neu-session[data-typing-session]:not([data-typing-ready]) {
+    transition: height var(--dur-learning) var(--ease-inout);
+  }
+  [data-keyboard='open'] .neu-session[data-typing-session] {
+    --learning-pan: max(0px, calc(var(--visual-viewport-top) - var(--safe-top)));
+    --learning-height: calc(
+      100% - var(--learning-pan) -
+        max(0px, var(--keyboard-inset) + var(--keyboard-accessory) - var(--safe-bottom))
+    );
+    margin-top: var(--learning-pan);
+    height: var(--learning-height);
+    /* A late shrink has to move controls out of the keyboard's hit area now. */
+    max-height: var(--learning-height);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    --learning-space: 8px;
+    transition: height var(--dur-learning) var(--ease-inout);
+  }
+  [data-keyboard='open'] .neu-session[data-typing-session] .neu-learning-card {
+    min-height: 124px;
   }
 }
 .neu-session .neu-practice-progress {
@@ -1577,6 +1642,13 @@
   transition:
     opacity var(--dur-3) var(--ease-enter) var(--dur-1),
     transform var(--dur-3) var(--ease-enter) var(--dur-1);
+}
+[data-today-view]:has(.neu-disclosure[data-moving='true']) {
+  overflow-anchor: none;
+}
+.neu-study-setup > .neu-disclosure {
+  /* Spread the travel across the full transition on slower displays. */
+  transition-timing-function: ease-out;
 }
 .neu-swipe {
   --swipe-top: 0px;

@@ -267,6 +267,18 @@ export function NoteListScreen({
   }, [deckId, decks.data]);
   const filtered =
     search !== '' || status !== '' || cardState !== '' || tagFilter !== '' || sourceFilter !== '';
+  const resolvedList =
+    !unavailable && notes.data !== undefined && !notes.isPlaceholderData && !notes.error;
+  const completeDeck =
+    deckId !== undefined && !filtered && resolvedList && !notes.hasNextPage ? rows : undefined;
+  const practiceNotes = useMemo(
+    () => completeDeck?.filter((note) => !unsent.has(note.id)),
+    [completeDeck, unsent],
+  );
+  const deckEmpty =
+    completeDeck === undefined
+      ? deck?.noteCount === 0 && rows.length === 0
+      : completeDeck.length === 0;
 
   /** Every tag on what has been loaded, for the filter to offer. */
   const tags = useMemo(() => [...new Set(rows.flatMap((note) => note.tags))].sort(), [rows]);
@@ -365,9 +377,11 @@ export function NoteListScreen({
       />
       {deckId === undefined && !category && !recent && <SearchScope value="notes" />}
       {deck && <DeckLanguages deck={deck} available={serverReady} />}
-      {deckId && (
+      {deckId && !deckEmpty && (
         <PracticeEntry
           deckId={deckId}
+          notes={practiceNotes}
+          noteCount={practiceNotes?.length ?? deck?.noteCount}
           onOpen={(entry) => {
             rememberScroll();
             void learning.open(entry);
@@ -574,10 +588,7 @@ export function NoteListScreen({
         </p>
       )}
       {!unavailable &&
-      (notes.isPending ||
-        (rows.length === 0 &&
-          notes.isFetching &&
-          !notes.data?.pages.some((page) => page.local))) ? (
+      (notes.isPending || (notes.isPlaceholderData && rows.length === 0 && notes.isFetching)) ? (
         <SkeletonRows rows={8} />
       ) : undefined}
 
@@ -593,12 +604,7 @@ export function NoteListScreen({
         />
       ) : undefined}
 
-      {!unavailable &&
-      notes.data &&
-      rows.length === 0 &&
-      (!notes.isFetching || notes.data.pages.some((page) => page.local)) &&
-      !notes.isPlaceholderData &&
-      !notes.error ? (
+      {resolvedList && rows.length === 0 && !notes.hasNextPage ? (
         filtered ? (
           <EmptyState
             title={t('notes.noMatchTitle')}
@@ -612,7 +618,9 @@ export function NoteListScreen({
         ) : (
           <EmptyState
             title={t('notes.emptyTitle')}
-            description={t(readOnly ? 'offline.empty' : 'notes.emptyBody')}
+            description={t(
+              readOnly ? 'offline.empty' : deckEmpty ? 'practice.emptyDeck' : 'notes.emptyBody',
+            )}
             action={
               canCreate && (
                 <Button

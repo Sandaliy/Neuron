@@ -1,5 +1,5 @@
 import { ChevronDown } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { cssDuration } from '../lib/css-duration';
 import { motionIsReduced } from '../preferences/motion';
@@ -51,12 +51,17 @@ export function Disclosure({
   const id = useId();
   const clip = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
-  const first = useRef(true);
   const [moving, setMoving] = useState(false);
   const [own, setOwn] = useState(defaultOpen);
   const open = controlled ?? own;
+  const [previousOpen, setPreviousOpen] = useState(open);
+  if (previousOpen !== open) {
+    setPreviousOpen(open);
+    setMoving(true);
+  }
   const settled = useRef({ open, moving });
-  useEffect(() => {
+  const sizeAnimation = useRef<Animation | undefined>(undefined);
+  useLayoutEffect(() => {
     settled.current = { open, moving };
   });
 
@@ -71,7 +76,6 @@ export function Disclosure({
     const inner = content.current;
     if (!frame || !inner) return;
     let last = inner.offsetHeight;
-    let running: Animation | undefined;
     const observer = new ResizeObserver(([entry]) => {
       const next = entry?.borderBoxSize[0]?.blockSize ?? inner.offsetHeight;
       const previous = last;
@@ -80,39 +84,40 @@ export function Disclosure({
       if (Math.abs(next - previous) < 1) return;
       // A section opening inside this one animates itself; this body follows it.
       if (inner.querySelector('.neu-disclosure[data-moving="true"]')) return;
-      const from = running ? frame.getBoundingClientRect().height : previous;
-      running?.cancel();
-      const styles = getComputedStyle(document.documentElement);
+      const from = sizeAnimation.current ? frame.getBoundingClientRect().height : previous;
+      sizeAnimation.current?.cancel();
+      const styles = getComputedStyle(frame.parentElement ?? frame);
       frame.style.overflow = 'hidden';
-      running = frame.animate([{ height: `${from}px` }, { height: `${next}px` }], {
-        duration: cssDuration(styles.getPropertyValue('--dur-3'), 240),
-        easing: styles.getPropertyValue('--ease-inout').trim() || 'ease-in-out',
+      const animation = frame.animate([{ height: `${from}px` }, { height: `${next}px` }], {
+        duration: cssDuration(styles.transitionDuration, 240),
+        easing: styles.transitionTimingFunction || 'ease-in-out',
       });
-      const own = running;
-      own.onfinish = own.oncancel = () => {
-        if (running !== own) return;
-        running = undefined;
+      sizeAnimation.current = animation;
+      animation.onfinish = animation.oncancel = () => {
+        if (sizeAnimation.current !== animation) return;
+        sizeAnimation.current = undefined;
         frame.style.removeProperty('overflow');
       };
     });
     observer.observe(inner);
     return () => {
       observer.disconnect();
-      running?.cancel();
+      sizeAnimation.current?.cancel();
     };
   }, []);
 
-  useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    setMoving(true);
+  useLayoutEffect(() => {
+    if (!moving) return;
+    // Let the grid own the toggle, including when a settled body was already
+    // animating to a new size after its contents changed.
+    sizeAnimation.current?.cancel();
+    sizeAnimation.current = undefined;
+    clip.current?.style.removeProperty('overflow');
     // A transition that never runs (a hidden tab, a collapsed ancestor) sends
     // no end event, so the settled state cannot depend on one arriving.
     const fallback = setTimeout(() => setMoving(false), 600);
     return () => clearTimeout(fallback);
-  }, [open]);
+  }, [moving, open]);
 
   return (
     <div className={`flex min-w-0 flex-col ${className}`}>
@@ -123,9 +128,6 @@ export function Disclosure({
         aria-label={typeof title === 'string' ? title : undefined}
         aria-controls={id}
         onClick={() => {
-          // Moving from the press itself, not a frame later, so nothing can
-          // read the body as settled while it is starting to change.
-          setMoving(true);
           if (controlled === undefined) setOwn(!open);
           onOpenChange?.(!open);
         }}

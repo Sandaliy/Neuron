@@ -474,7 +474,7 @@ function Waiting({
       }
       open={expanded}
       onOpenChange={setSetupOpen}
-      className="border-t border-subtle pt-12"
+      className="neu-study-setup border-t border-subtle pt-12"
       detail={
         !expanded &&
         language && (

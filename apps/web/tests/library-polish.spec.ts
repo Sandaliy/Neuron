@@ -117,7 +117,10 @@ for (const theme of ['light', 'dark'] as const) {
     });
     await page.getByRole('button', { name: /^Words for everyday conversations/ }).click();
     await expect(page.getByRole('button', { name: 'Start practice', exact: true })).toBeEnabled();
-    await expect(page.getByRole('progressbar', { name: 'Known Notes' })).toHaveCount(0);
+    await expect(page.getByRole('progressbar', { name: 'Known Notes' })).toHaveAttribute(
+      'aria-valuenow',
+      '0',
+    );
     for (const [index, label] of labels.entries()) {
       const row = page.getByRole('button', { name: new RegExp(`^Example ${index + 1} `) });
       await expect(row.getByText(label, { exact: true })).toBeVisible();

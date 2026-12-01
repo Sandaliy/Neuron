@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom';
 import { checkTypedAnswer, spellingFeedback } from '@neuron/shared';
 
 import { useTranslate } from '../i18n/locale';
+import { keyboardIsOpen, onKeyboardChange } from '../lib/viewport';
 
 import { Button } from './button';
 import { Input } from './input';
@@ -36,7 +37,6 @@ export function TypedResponse({
   const inputId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const submitted = useRef(false);
-  const stopWaitingForKeyboard = useRef<(() => void) | undefined>(undefined);
   const [submittedText, setSubmittedText] = useState<string>();
   if (!revealed && submittedText !== undefined) setSubmittedText(undefined);
   const composing = useRef(false);
@@ -52,8 +52,6 @@ export function TypedResponse({
     // Submission commits one final composition; ordinary blur still preserves
     // the draft and waits for the one-time keyboard-close signal.
     input?.blur();
-    stopWaitingForKeyboard.current?.();
-    stopWaitingForKeyboard.current = undefined;
     flushSync(() => {
       setSubmittedText(text);
       onChange(text);
@@ -84,30 +82,16 @@ export function TypedResponse({
       form?.removeEventListener('textInput', insertion);
     };
   });
-  useEffect(() => () => stopWaitingForKeyboard.current?.(), []);
-  function leaveKeyboardReadyAfterClose() {
-    stopWaitingForKeyboard.current?.();
-    const viewport = window.visualViewport;
-    if (!viewport) {
+  useEffect(() => {
+    if (!ready || revealed) return;
+    return onKeyboardChange((open) => {
+      if (open) return;
+      const input = formRef.current?.querySelector<HTMLInputElement>('[data-typed-answer]');
+      if (input) captureLearningReveal(input);
+      if (input === document.activeElement) input?.blur();
       onReadyChange(false);
-      return;
-    }
-    const finish = () => {
-      // This is a one-time exit signal, never a source for learning geometry.
-      if (window.innerHeight - viewport.height > 120) return;
-      viewport.removeEventListener('resize', finish);
-      window.removeEventListener('resize', finish);
-      stopWaitingForKeyboard.current = undefined;
-      onReadyChange(false);
-    };
-    stopWaitingForKeyboard.current = () => {
-      viewport.removeEventListener('resize', finish);
-      window.removeEventListener('resize', finish);
-    };
-    viewport.addEventListener('resize', finish);
-    window.addEventListener('resize', finish);
-    finish();
-  }
+    });
+  }, [ready, revealed, onReadyChange]);
   const checkedText = submittedText ?? value;
   const comparison = spellingFeedback(checkedText, answer, alternatives, language);
   const outcome = checkTypedAnswer(checkedText, answer, alternatives, language);
@@ -191,13 +175,13 @@ export function TypedResponse({
               data-typing-activator=""
               aria-label={t('study.typeAnswer')}
               className="min-h-44 w-full justify-start rounded-12 border border-default bg-input px-16 text-16 text-tertiary"
-              onClick={() => {
+              onClick={(event) => {
                 // iOS requires focus in the activation gesture. Commit the safe
                 // geometry first, then focus the input synchronously in that tap.
+                captureLearningReveal(event.currentTarget);
                 flushSync(() => onReadyChange(true));
                 const input =
                   formRef.current?.querySelector<HTMLInputElement>('[data-typed-answer]');
-                input?.getBoundingClientRect();
                 input?.focus({ preventScroll: true });
               }}
             >
@@ -240,7 +224,10 @@ export function TypedResponse({
               }}
               onBlur={(event) => {
                 if (!submitted.current) onChange(event.currentTarget.value);
-                leaveKeyboardReadyAfterClose();
+                if (!submitted.current && !keyboardIsOpen()) {
+                  captureLearningReveal(event.currentTarget);
+                  onReadyChange(false);
+                }
               }}
             />
             <Button

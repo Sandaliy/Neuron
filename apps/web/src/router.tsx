@@ -15,6 +15,7 @@ import { Failure, NotFound } from './app/failure';
 import { PreferencesSync } from './app/preferences-sync';
 import { SessionGate } from './app/session-gate';
 import { Shell } from './app/shell';
+import { SignInScreen } from './features/auth/sign-in';
 import { StudyDraftProvider } from './features/today/study-draft';
 import { resetInteractions } from './lib/interactions';
 
@@ -28,22 +29,15 @@ const NewPasswordScreen = lazy(async () => {
 
   return { default: screen.NewPasswordScreen };
 });
-const RecoveryScreen = lazy(async () => {
-  const screen = await import('./features/auth/recovery');
-
-  return { default: screen.RecoveryScreen };
-});
-const SignInScreen = lazy(async () => {
-  const screen = await import('./features/auth/sign-in');
-
-  return { default: screen.SignInScreen };
-});
+const RecoveryScreen = lazyRouteComponent(
+  () => import('./features/auth/recovery'),
+  'RecoveryScreen',
+);
 const SignUpScreen = lazyRouteComponent(() => import('./features/auth/sign-up'), 'SignUpScreen');
-const TwoFactorScreen = lazy(async () => {
-  const screen = await import('./features/auth/two-factor');
-
-  return { default: screen.TwoFactorScreen };
-});
+const TwoFactorScreen = lazyRouteComponent(
+  () => import('./features/auth/two-factor'),
+  'TwoFactorScreen',
+);
 const GalleryScreen = lazy(async () => {
   const screen = await import('./features/dev/gallery');
 
@@ -117,7 +111,7 @@ const LearningPlanScreen = lazyRouteComponent(
  */
 const rootRoute = createRootRoute({ component: Outlet });
 
-/** The signed out half. No session, no shell, no navigation bar. */
+/** Keep sign-in in the initial bundle so it is available after offline sign-out. */
 const signInRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/sign-in',

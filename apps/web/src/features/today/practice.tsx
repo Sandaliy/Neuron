@@ -413,6 +413,9 @@ function PersistentPractice({
       data-screen=""
       data-learning-screen={sitting ? '' : undefined}
       data-typing-ready={typingReady || undefined}
+      data-typing-session={
+        (sitting && (run?.response === 'typing' || run?.response === 'listening')) || undefined
+      }
       onKeyDown={(event) => {
         if (
           event.repeat &&
@@ -688,6 +691,7 @@ function PersistentPractice({
           {current ? (
             <>
               <LearningCard
+                typingReady={typingReady}
                 key={`${current.id}:${interaction}`}
                 identity={current.id}
                 answerFocused={run.response === 'listening'}

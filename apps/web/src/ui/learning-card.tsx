@@ -33,6 +33,7 @@ export function LearningCard({
   answer,
   identity,
   response,
+  typingReady = false,
   answerFocused = false,
 }: {
   readonly answerFocused?: boolean;
@@ -41,10 +42,12 @@ export function LearningCard({
   readonly prompt: ReactNode;
   readonly answer?: ReactNode;
   readonly identity?: string;
+  readonly typingReady?: boolean;
 }) {
   const revealed = Boolean(answer);
   const promptRef = useRef<HTMLDivElement>(null);
   const readingRef = useRef<HTMLDivElement>(null);
+  const lastTypingReady = useRef(typingReady);
   /*
    * The reading size follows the length of what is being read. One display
    * size for everything put a two-sentence answer at 36 pixels on a phone, and
@@ -91,6 +94,40 @@ export function LearningCard({
       },
     );
   }, [identity]);
+  useLayoutEffect(() => {
+    if (lastTypingReady.current === typingReady) return;
+    lastTypingReady.current = typingReady;
+    const prompt = promptRef.current;
+    const card = prompt?.closest<HTMLElement>('.neu-learning-card');
+    const surface = card?.querySelector<HTMLElement>('.neu-learning-surface');
+    const response = card?.querySelector<HTMLElement>('.neu-response');
+    if (!prompt || !card || !surface || !response || revealed || motionIsReduced()) return;
+
+    // Focus uses the final, safe input position. Only paint layers follow
+    // the old card's geometry while the native keyboard is arriving.
+    const before = layouts.get(card);
+    const height = surface.offsetHeight;
+    if (!before || height === 0 || Math.abs(height - before.height) < 2) return;
+    const styles = getComputedStyle(document.documentElement);
+    const timing = {
+      duration: cssDuration(styles.getPropertyValue('--dur-3'), 240),
+      easing: styles.getPropertyValue('--ease-enter').trim() || 'ease-out',
+    };
+    const promptBox = prompt.getBoundingClientRect();
+    const roomBelowPrompt = Math.max(
+      0,
+      response.getBoundingClientRect().top - promptBox.bottom - 8,
+    );
+    const move = Math.min(before.top - promptBox.top, roomBelowPrompt);
+    const animations = [
+      surface.animate(
+        [{ transform: `scaleY(${before.height / height})` }, { transform: 'none' }],
+        timing,
+      ),
+      prompt.animate([{ transform: `translateY(${move}px)` }, { transform: 'none' }], timing),
+    ];
+    return () => animations.forEach((animation) => animation.cancel());
+  }, [typingReady, revealed]);
   useLayoutEffect(() => {
     const element = promptRef.current;
     const reading = readingRef.current;

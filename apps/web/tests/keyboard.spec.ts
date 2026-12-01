@@ -31,7 +31,10 @@ async function settled(page: Page): Promise<void> {
     await new Promise((resolve) => requestAnimationFrame(resolve));
 
     await Promise.all(
-      document.getAnimations().map((animation) => animation.finished.catch(() => undefined)),
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
+        .map((animation) => animation.finished.catch(() => undefined)),
     );
 
     await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -208,17 +211,9 @@ test.describe('the keyboard', () => {
     await page.getByLabel('Email').fill('anna@fastmail.com');
     await raiseKeyboard(page);
 
-    /*
-     * Three fields, a strength meter and two hints do not fit in the 476 pixels
-     * a keyboard leaves, so what this proves is that the room is reserved and
-     * the foot of the form lands on top of the keys rather than under them.
-     *
-     * Getting there is not the person's job. A real keyboard opening scrolls
-     * the form to its foot, which is where the fields and the button both are;
-     * that is `revealFocused` in `src/lib/viewport.ts` and it is covered by
-     * `viewport.test.ts`, because a staged keyboard sets the variables without
-     * the visual viewport ever changing.
-     */
+    // A tall form remains in the document flow. The reserved space lets the
+    // document scroll its action into view when only 476 pixels are visible.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await settled(page);
 
@@ -243,12 +238,38 @@ test.describe('the keyboard', () => {
     await raiseKeyboard(page);
     expect(await form.boundingBox()).toEqual(before);
 
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     const box = await page.getByRole('button', { name: 'Sign in' }).boundingBox();
 
     expect(box).not.toBeNull();
+    expect(box!.y).toBeGreaterThan(0);
     expect(box!.y + box!.height).toBeLessThanOrEqual(812 - KEYBOARD_PX);
     await lowerKeyboard(page);
     expect(await form.boundingBox()).toEqual(before);
+  });
+
+  test('moves from a focused password to the two-factor heading before opening a code field', async ({
+    page,
+  }) => {
+    await usePreferences(page, { theme: 'dark', locale: 'en' });
+    await useFixtures(page, { signedIn: false });
+    await page.route('**/api/auth/sign-in/email', (route) =>
+      route.fulfill({ json: { twoFactorRedirect: true } }),
+    );
+    await page.goto('/sign-in');
+    await page.getByLabel('Email', { exact: true }).fill('sample@example.test');
+    const password = page.getByLabel('Password', { exact: true });
+    await password.fill('fixture password');
+    await password.press('Enter');
+    await expect(page).toHaveURL(/\/two-factor$/);
+    await expect(page.getByRole('heading', { name: 'Two-factor authentication' })).toBeFocused();
+    const code = page.getByLabel('Six digit code', { exact: true });
+    await expect(code).not.toBeFocused();
+    await expect(
+      page.getByText('Enter the six-digit code from your authenticator app.'),
+    ).toBeVisible();
+    await code.click();
+    await expect(code).toBeFocused();
   });
 
   test('uses full glass on signed-out screens and honours saved device choices', async ({

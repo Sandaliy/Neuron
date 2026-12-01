@@ -345,7 +345,11 @@ test('empty Practice setup explains how to add eligible content', async ({ page 
     route.fulfill({ json: { run: null, version: 0 } }),
   );
   await page.goto(`/notes?deckId=${deck.id}`);
-  await page.getByRole('button', { name: 'Start practice', exact: true }).click();
+  await expect(page.getByText('Nothing in here yet', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start practice', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Practice setup', exact: true })).toHaveCount(0);
+
+  await page.goto(`/notes?deckId=${deck.id}&learning=practice&entry=setup`);
   await expect(page.getByRole('status')).toHaveText('Add the first note to practice this deck.');
   await expect(page.getByRole('button', { name: 'Start practice', exact: true })).toBeDisabled();
 });
