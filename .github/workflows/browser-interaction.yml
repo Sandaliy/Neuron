@@ -6,6 +6,9 @@ on:
       project:
         required: true
         type: string
+      playwright-image:
+        required: true
+        type: string
       full:
         required: true
         type: boolean
@@ -20,6 +23,9 @@ jobs:
   interaction:
     name: ${{ inputs.project }} ${{ matrix.shard }}/6
     runs-on: ubuntu-latest
+    container:
+      image: ${{ inputs.playwright-image }}
+      options: --ipc=host
     # The whole required CI budget is five minutes. A shard is balanced to about
     # three minutes of tests; anything near this limit needs another shard or a
     # faster test, never a longer timeout.
@@ -48,9 +54,6 @@ jobs:
           SHARD_INDEX: ${{ matrix.shard }}
           SHARD_TOTAL: 6
         run: node scripts/shard-browser-tests.mjs
-      - name: Install Chromium
-        if: ${{ steps.shard.outputs.files != '' }}
-        run: pnpm --filter @neuron/web exec playwright install --with-deps chromium
       - name: Run interaction browser tests
         if: ${{ steps.shard.outputs.files != '' }}
         shell: bash
