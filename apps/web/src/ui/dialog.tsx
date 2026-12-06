@@ -77,7 +77,6 @@ export function Dialog({
           <RadixDialog.Content
             ref={attachContent}
             data-g="panel"
-            data-viewport-center=""
             /*
              * The dialog takes the focus, not the first field in it.
              *

@@ -1,7 +1,3 @@
-import { motionIsReduced } from '../preferences/motion';
-
-import { cssDuration } from './css-duration';
-
 /** The measured visual viewport is shared by the app's keyboard-aware surfaces. */
 const KEYBOARD_INSET = '--keyboard-inset';
 const VIEWPORT_HEIGHT = '--visual-viewport-height';
@@ -23,7 +19,7 @@ export function trackViewport(): () => void {
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (ios) root.dataset['keyboardPlatform'] = 'ios';
   let pending = 0;
-  let lateSample: ReturnType<typeof setTimeout> | undefined;
+  let reveal = 0;
   let staleBlur: ReturnType<typeof setTimeout> | undefined;
   let staleHeight = -1;
   let focusChanged = false;
@@ -31,7 +27,6 @@ export function trackViewport(): () => void {
   let height = -1;
   let top = -1;
   let inset = -1;
-  let placement: Animation | undefined;
 
   function measure() {
     pending = 0;
@@ -52,16 +47,6 @@ export function trackViewport(): () => void {
     const nextTop = nextOpen ? Math.max(0, Math.round(visual.offsetTop)) : 0;
     const nextInset = nextOpen ? Math.max(0, loss - nextTop) : 0;
     const resized = nextOpen !== open || measuredHeight !== height;
-    const center =
-      nextOpen && !open && editing && !motionIsReduced()
-        ? focused.closest<HTMLElement>('[data-viewport-center]')
-        : null;
-    const previousTop = center?.getBoundingClientRect().top;
-    if (resized || nextTop !== top) {
-      placement?.cancel();
-      placement = undefined;
-    }
-
     if (nextOpen !== open || root.dataset['keyboard'] === undefined)
       root.dataset['keyboard'] = nextOpen ? 'open' : 'closed';
     if (measuredHeight !== height) root.style.setProperty(VIEWPORT_HEIGHT, `${measuredHeight}px`);
@@ -72,10 +57,17 @@ export function trackViewport(): () => void {
     top = nextTop;
     inset = nextInset;
 
-    // A visual pan alone is native scrolling. Reveal on a focus handoff or
-    // resize, after all the layout variables have been written for this frame.
-    if (open && editing && (focusChanged || resized)) revealFocused(focused);
-    if (center && previousTop !== undefined) placement = easeIntoBand(center, previousTop);
+    // Give native focus scrolling the first frame. If another size arrived
+    // in the meantime, the next measurement will check the new scroll bounds.
+    if (focusChanged || resized) {
+      window.cancelAnimationFrame(reveal);
+      if (open && editing) {
+        reveal = window.requestAnimationFrame(() => {
+          if (focused === document.activeElement && Math.round(visual.height) === measuredHeight)
+            revealFocused(focused);
+        });
+      }
+    }
     if (!open || editing || focusChanged || resized) {
       clearTimeout(staleBlur);
       if (open && !editing) {
@@ -98,11 +90,6 @@ export function trackViewport(): () => void {
   function onFocus() {
     focusChanged = true;
     schedule();
-    if (!ios) return;
-    // Some Safari states expose their final measurement late. Re-read it once
-    // after focus changes in case the viewport event arrived before the value.
-    clearTimeout(lateSample);
-    lateSample = setTimeout(schedule, 360);
   }
 
   measure();
@@ -119,30 +106,14 @@ export function trackViewport(): () => void {
   return () => {
     listeners.abort();
     window.cancelAnimationFrame(pending);
-    clearTimeout(lateSample);
+    window.cancelAnimationFrame(reveal);
     clearTimeout(staleBlur);
-    placement?.cancel();
     root.style.removeProperty(KEYBOARD_INSET);
     root.style.removeProperty(VIEWPORT_HEIGHT);
     root.style.removeProperty(VIEWPORT_TOP);
     delete root.dataset['keyboard'];
     delete root.dataset['keyboardPlatform'];
   };
-}
-
-/** Soften a late opening sample when the centered form has room to travel. */
-function easeIntoBand(element: HTMLElement, previousTop: number): Animation | undefined {
-  const band = element.closest('[data-viewport-scroll]');
-  if (!band) return;
-  const bounds = element.getBoundingClientRect();
-  const style = getComputedStyle(band);
-  const bottom = band.getBoundingClientRect().bottom - (parseFloat(style.paddingBottom) || 0);
-  const distance = Math.min(previousTop - bounds.top, bottom - bounds.bottom);
-  if (distance < 2) return;
-  return element.animate([{ translate: `0 ${distance}px` }, { translate: '0 0' }], {
-    duration: cssDuration(style.getPropertyValue('--dur-2'), 160),
-    easing: style.getPropertyValue('--ease-enter').trim() || 'ease-out',
-  });
 }
 
 function isEditor(element: Element | null): element is HTMLElement {

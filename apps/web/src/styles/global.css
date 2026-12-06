@@ -236,7 +236,6 @@
     --visual-viewport-top: 0px;
     --editor-height: 100dvh;
     --keyboard-toolbar-inset: 0px;
-    --editor-safe-top: var(--safe-top);
     --editor-safe-bottom: var(--safe-bottom);
 
     background-color: var(--bg-canvas);
@@ -252,7 +251,6 @@
   html[data-keyboard='open'] {
     --keyboard-toolbar-inset: var(--keyboard-accessory);
     --editor-height: calc(var(--visual-viewport-height) - var(--keyboard-toolbar-inset));
-    --editor-safe-top: max(0px, var(--safe-top) - var(--visual-viewport-top));
     --editor-safe-bottom: 0px;
   }
 
@@ -859,26 +857,20 @@
     box-shadow: none;
   }
 
-  /* Editable surfaces share one visible band. Follow the measured edge when
-     space contracts. Interpolate into newly available space between samples. */
-  :is([data-dialog-band], .neu-auth) {
+  /* The portal follows the browser's visible rectangle during keyboard motion. */
+  [data-dialog-band] {
     position: fixed;
     top: var(--visual-viewport-top);
     inset-inline: 0;
     height: var(--editor-height);
-    max-height: var(--editor-height);
     display: flex;
     overflow-y: auto;
     overscroll-behavior: contain;
     overflow-anchor: none;
-    transition: height var(--dur-3) var(--ease-inout);
-  }
-
-  [data-dialog-band] {
     z-index: 50;
     container-type: size;
     padding: var(--u-4);
-    padding-top: calc(var(--editor-safe-top) + var(--u-4));
+    padding-top: calc(var(--safe-top) + var(--u-4));
     padding-bottom: calc(var(--editor-safe-bottom) + var(--u-4));
   }
 
@@ -1447,29 +1439,26 @@
 }
 
 .neu-auth {
-  padding-top: calc(var(--editor-safe-top) + var(--u-4));
-  padding-bottom: calc(var(--editor-safe-bottom) + clamp(24px, 7svh, 64px));
-  scroll-padding-block: var(--u-3);
-}
-[data-keyboard='open'] .neu-auth {
-  padding-bottom: var(--u-3);
+  padding-bottom: calc(var(--keyboard-inset) + var(--keyboard-toolbar-inset));
 }
 .neu-auth-frame {
-  margin-block: auto;
-  flex-shrink: 0;
+  min-height: 100svh;
+  justify-content: center;
+  padding-top: calc(var(--safe-top) + var(--u-4));
+  padding-bottom: calc(var(--safe-bottom) + clamp(24px, 7svh, 64px));
 }
 .neu-auth-in {
   animation: neu-reveal var(--dur-3) var(--ease-enter) backwards;
 }
 
-/* The learning frame stays anchored. Only the sitting inside it fits to
- * the usable part of the visual viewport while the keyboard is present. */
+/* One frame owns both the visible bounds and the session's clip. */
 [data-shell-content]:has([data-learning-screen]) {
   --shell-top-gap: var(--u-3);
   position: fixed;
   top: 0;
   inset-inline: 0;
   height: 100svh;
+  padding-top: calc(var(--safe-top) + var(--shell-top-gap));
   padding-bottom: calc(var(--safe-bottom) + var(--u-5));
   overflow: hidden;
 }
@@ -1493,28 +1482,25 @@
   gap: var(--learning-space);
 }
 @media (max-width: 639px), (pointer: coarse) {
+  [data-keyboard='open'] [data-shell-content]:has([data-typing-session]) {
+    top: var(--visual-viewport-top);
+    height: var(--editor-height);
+    /* Leave a pixel for fractional scroll positions at the toolbar edge. */
+    padding-bottom: calc(var(--u-2) + 1px);
+  }
+
+  /* Only release into free space. While the keyboard supplies samples the
+     shell follows those samples without retargeting a CSS transition. */
+  [data-keyboard='closed'] [data-shell-content]:has([data-typing-session]) {
+    transition: height var(--dur-learning) var(--ease-inout);
+  }
+
   .neu-session[data-typing-session] {
     overflow-y: auto;
     overflow-anchor: none;
     overscroll-behavior: contain;
     scroll-padding-block: var(--u-2);
     --learning-space: clamp(8px, 1svh, 12px);
-    transition: height var(--dur-learning) var(--ease-inout);
-  }
-
-  [data-keyboard='open'] .neu-session[data-typing-session] {
-    --learning-pan: max(0px, calc(var(--visual-viewport-top) - var(--safe-top)));
-    --learning-height: calc(
-      var(--editor-height) - var(--editor-safe-top) - var(--shell-top-gap) - var(--u-2) - 1px
-    );
-    margin-top: var(--learning-pan);
-    height: var(--learning-height);
-    max-height: var(--learning-height);
-  }
-
-  .neu-session[data-typing-session] .neu-learning-card {
-    /* Leave room to read a normal prompt above the editor on short screens. */
-    min-height: 176px;
   }
 }
 .neu-session .neu-practice-progress {
@@ -1538,6 +1524,18 @@
 }
 .neu-session .neu-learning-reading {
   padding-block: var(--learning-space);
+}
+@media (max-width: 639px), (pointer: coarse) {
+  [data-keyboard='open'] .neu-session[data-typing-session] {
+    --learning-space: 8px;
+  }
+  [data-keyboard='open'] .neu-session[data-typing-session] .neu-learning-card {
+    min-height: 160px;
+    padding: var(--u-3);
+  }
+  [data-keyboard='open'] .neu-session[data-typing-session] .neu-learning-reading {
+    padding-block: var(--u-1);
+  }
 }
 .neu-learning-prompt,
 .neu-learning-answer {
