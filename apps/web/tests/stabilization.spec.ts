@@ -704,6 +704,20 @@ test('a committed touch gesture deletes on release', async ({ page, browserName 
     await session.send('Emulation.setTouchEmulationEnabled', { enabled: true });
     const y = box.y + box.height / 2;
     const start = box.x + box.width - 20;
+    const swipe = page.locator('.neu-swipe').filter({ has: row });
+    const scrollBefore = await page.evaluate(() => window.scrollY);
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: start, y }],
+    });
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: start - 45, y }],
+    });
+    await expect(swipe).toHaveAttribute('data-swipe-dragging', 'true');
+    await session.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+    await expect(swipe).toHaveAttribute('data-swipe-active', 'false');
+    expect(deleted).toBe(0);
     await session.send('Input.dispatchTouchEvent', {
       type: 'touchStart',
       touchPoints: [{ x: start, y }],
@@ -711,9 +725,20 @@ test('a committed touch gesture deletes on release', async ({ page, browserName 
     for (let step = 1; step <= 8; step++) {
       await session.send('Input.dispatchTouchEvent', {
         type: 'touchMove',
-        touchPoints: [{ x: start - ((box.width - 40) * step) / 8, y }],
+        touchPoints: [
+          { x: start - ((box.width - 40) * step) / 8, y: y - Math.max(0, step - 1) * 12 },
+        ],
       });
     }
+    await expect(swipe).toHaveAttribute('data-swipe-armed', 'true');
+    // Once locked, a mostly vertical move must neither scroll nor reset the row.
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: box.x + 20, y: y - 144 }],
+    });
+    await expect(swipe).toHaveAttribute('data-swipe-dragging', 'true');
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrollBefore);
+    expect(deleted).toBe(0);
     await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect(row).toHaveCount(0);
     const next = page.getByRole('button', { name: /Question 2 Answer 2/ }).first();
@@ -729,6 +754,25 @@ test('a committed touch gesture deletes on release', async ({ page, browserName 
     });
     await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect(next).toHaveCount(0);
+    const third = page.getByRole('button', { name: /Question 3 Answer 3/ }).first();
+    await third.scrollIntoViewIfNeeded();
+    const thirdBox = (await third.boundingBox())!;
+    const x = thirdBox.x + thirdBox.width / 2;
+    const startY = thirdBox.y + thirdBox.height / 2;
+    const startScroll = await page.evaluate(() => window.scrollY);
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x, y: startY }],
+    });
+    for (let step = 1; step <= 6; step++) {
+      await session.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x: x - step, y: startY - step * 16 }],
+      });
+    }
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(startScroll);
+    await expect(third).toBeAttached();
     await session.detach();
   } else {
     await row.dispatchEvent('pointerdown', { pointerType: 'touch', clientX: 330, clientY: 150 });

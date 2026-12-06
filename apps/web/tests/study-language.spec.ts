@@ -573,9 +573,9 @@ for (const mode of ['listening', 'production', 'mixed'])
       }
       if (cards[index]!.direction !== 'recall') {
         await expect(
-          page.getByRole('button', { name: 'Type your answer', exact: true }),
-        ).toHaveText('Type your answer');
-        await page.getByRole('button', { name: 'Type your answer', exact: true }).click();
+          page.getByRole('textbox', { name: 'Type your answer', exact: true }),
+        ).toHaveAttribute('placeholder', 'Type your answer');
+        await page.getByRole('textbox', { name: 'Type your answer', exact: true }).click();
         const input = page.getByRole('textbox', { name: 'Type your answer' });
         await expect(input).toHaveValue('');
         await input.fill(`${notes[index]!.fields.term}x`);

@@ -142,7 +142,6 @@ export function StudyScreen({
   const account = useAccount();
   const decks = useDeckTree();
   const [typed, setTyped] = useState('');
-  const [typingReady, setTypingReady] = useState(false);
   const [interaction, setInteraction] = useState(0);
   const config = createSchedulerConfig({
     timezone: account.data?.timezone ?? 'UTC',
@@ -183,6 +182,7 @@ export function StudyScreen({
   const started = useRef(0);
   const shown = useRef(0);
   const locked = useRef(false);
+  const screen = useRef<HTMLElement>(null);
   const budget = useRef(0);
   const visibleId = useRef<string | undefined>(undefined);
   const note = plan?.notes.find((item) => item.id === current?.noteId);
@@ -214,7 +214,6 @@ export function StudyScreen({
     setRevealed(false);
     setInteraction((value) => value + 1);
     setTyped('');
-    setTypingReady(false);
     shown.current = Date.now();
     locked.current = false;
   }
@@ -449,7 +448,6 @@ export function StudyScreen({
     setInteraction((value) => value + 1);
     setTyped('');
     setRevealed(true);
-    setTypingReady(false);
     setReason('');
     locked.current = false;
   }
@@ -459,7 +457,10 @@ export function StudyScreen({
       if (followup.active || !learningShortcut(event) || transportError) return;
       if (event.code === 'Space' && current && note) {
         event.preventDefault();
-        setRevealed(true);
+        if (!revealed) {
+          if (screen.current) captureLearningReveal(screen.current);
+          setRevealed(true);
+        }
       }
       if (revealed && ['1', '2', '3', '4'].includes(event.key)) {
         event.preventDefault();
@@ -491,9 +492,9 @@ export function StudyScreen({
   const total = plan?.cards.length ?? 0;
   return (
     <section
+      ref={screen}
       data-screen=""
       data-learning-screen=""
-      data-typing-ready={typingReady || undefined}
       data-typing-session={!!typedAnswer || undefined}
       className="neu-session flex flex-col gap-16"
     >
@@ -542,7 +543,6 @@ export function StudyScreen({
           <LearningCard
             key={`${current.id}:${interaction}`}
             identity={current.id}
-            typingReady={typingReady}
             answerFocused={current.direction === 'listening'}
             context={t(`study.direction.${current.direction}`)}
             prompt={
@@ -584,8 +584,6 @@ export function StudyScreen({
                   }
                   revealed={revealed}
                   onReveal={() => setRevealed(true)}
-                  ready={typingReady}
-                  onReadyChange={setTypingReady}
                 />
               ) : undefined
             }
@@ -636,7 +634,6 @@ export function StudyScreen({
                 disabled={!!transportError}
                 onClick={(event) => {
                   captureLearningReveal(event.currentTarget);
-                  setTypingReady(false);
                   setRevealed(true);
                 }}
               >

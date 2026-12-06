@@ -19,6 +19,27 @@ import type { Page } from '@playwright/test';
  */
 const KEYBOARD_PX = 336;
 
+function accessoryClearance(page: Page): Promise<number> {
+  return page.evaluate(() =>
+    parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--keyboard-accessory')),
+  );
+}
+
+async function reportViewport(page: Page, height: number, top = 0) {
+  await page.evaluate(
+    ([visible, offset]) => {
+      Object.defineProperties(window.visualViewport!, {
+        height: { configurable: true, get: () => visible },
+        offsetTop: { configurable: true, get: () => offset },
+      });
+      window.visualViewport!.dispatchEvent(new Event('resize'));
+    },
+    [height, top] as const,
+  );
+  await expect(page.locator('html')).toHaveCSS('--visual-viewport-height', `${height}px`);
+  await settled(page);
+}
+
 /**
  * Waits for everything that is moving to finish moving.
  *
@@ -50,7 +71,6 @@ async function raiseKeyboard(page: Page): Promise<void> {
     // Exactly what `trackViewport` publishes for a keyboard: its height, no
     // browser furniture, and a visual viewport shortened by it.
     root.style.setProperty('--keyboard-inset', `${keyboard}px`);
-    root.style.setProperty('--chrome-inset', '0px');
     root.style.setProperty('--visual-viewport-height', `${window.innerHeight - keyboard}px`);
     root.dataset['keyboard'] = 'open';
   }, KEYBOARD_PX);
@@ -111,6 +131,68 @@ test.describe('the keyboard', () => {
     expect(box!.y + box!.height).toBeLessThanOrEqual(812 - KEYBOARD_PX);
   });
 
+  test('New deck stays still on focus and returns to its starting position on repeated dismissal', async ({
+    page,
+  }, info) => {
+    await usePreferences(page, { theme: 'dark', locale: 'en' });
+    await useFixtures(page);
+    await page.goto('/library');
+    await page.getByRole('button', { name: 'New deck', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'New deck' });
+    const name = dialog.getByRole('textbox', { name: 'Name' });
+    await settled(page);
+    const initial = await dialog.boundingBox();
+    for (const top of [0, 48]) {
+      await name.click();
+      await reportViewport(page, 770, 26);
+      expect(await dialog.boundingBox()).toEqual(initial);
+      await reportViewport(page, 476, top);
+      await expect(name).toBeFocused();
+      const open = (await dialog.boundingBox())!;
+      expect(open.y).toBeGreaterThanOrEqual(top);
+      expect(open.y + open.height).toBeLessThan(top + 476 - (await accessoryClearance(page)));
+      if (top === 0)
+        await page.screenshot({
+          path: info.outputPath('new-deck-keyboard-layout.png'),
+          scale: 'css',
+        });
+      await name.blur();
+      await reportViewport(page, 812, 20);
+      expect(await dialog.boundingBox()).toEqual(initial);
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    }
+  });
+
+  test('password focus switches preserve geometry and very short bands can scroll to Save', async ({
+    page,
+  }, info) => {
+    await usePreferences(page, { theme: 'dark', locale: 'en' });
+    await useFixtures(page);
+    await page.goto('/settings');
+    await page.getByRole('button', { name: 'Change your password' }).click();
+    const dialog = page.getByRole('dialog');
+    const current = dialog.getByLabel('Current password');
+    const next = dialog.getByLabel('New password');
+    const save = dialog.getByRole('button', { name: 'Save' });
+    await current.click();
+    await reportViewport(page, 475, 45);
+    const before = await dialog.boundingBox();
+    await next.click();
+    await expect(next).toBeFocused();
+    await settled(page);
+    expect(await dialog.boundingBox()).toEqual(before);
+    const access = await accessoryClearance(page);
+    await page.screenshot({
+      path: info.outputPath('password-dialog-keyboard-layout.png'),
+      scale: 'css',
+    });
+    await reportViewport(page, 205, 39);
+    await save.scrollIntoViewIfNeeded();
+    const action = (await save.boundingBox())!;
+    expect(action.y).toBeGreaterThanOrEqual(39);
+    expect(action.y + action.height).toBeLessThanOrEqual(244 - access);
+  });
+
   /**
    * A dialog is centred in what is left of the screen, not in the screen.
    *
@@ -128,7 +210,7 @@ test.describe('the keyboard', () => {
     await raiseKeyboard(page);
 
     const dialog = await page.locator('[data-g="panel"]').boundingBox();
-    const visible = 812 - KEYBOARD_PX;
+    const visible = 812 - KEYBOARD_PX - (await accessoryClearance(page));
 
     expect(dialog).not.toBeNull();
     // Whole, above the keys, and no taller than the room there is.
@@ -211,20 +293,16 @@ test.describe('the keyboard', () => {
     await page.getByLabel('Email').fill('anna@fastmail.com');
     await raiseKeyboard(page);
 
-    // A tall form remains in the document flow. The reserved space lets the
-    // document scroll its action into view when only 476 pixels are visible.
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    await settled(page);
-
-    const box = await page.getByRole('button', { name: 'Create account' }).boundingBox();
+    const submit = page.getByRole('button', { name: 'Create account' });
+    await submit.scrollIntoViewIfNeeded();
+    const box = await submit.boundingBox();
 
     expect(box).not.toBeNull();
     expect(box!.y).toBeGreaterThan(0);
     expect(box!.y + box!.height).toBeLessThanOrEqual(812 - KEYBOARD_PX);
   });
 
-  test('keeps the phone sign-in form in place through keyboard changes', async ({ page }) => {
+  test('keeps the phone sign-in form reachable through keyboard changes', async ({ page }) => {
     await usePreferences(page, { theme: 'dark', locale: 'en' });
     await useFixtures(page, { signedIn: false });
     await page.goto('/sign-in');
@@ -236,16 +314,16 @@ test.describe('the keyboard', () => {
     expect(before).not.toBeNull();
 
     await raiseKeyboard(page);
-    expect(await form.boundingBox()).toEqual(before);
-
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    const box = await page.getByRole('button', { name: 'Sign in' }).boundingBox();
+    const submit = page.getByRole('button', { name: 'Sign in' });
+    await submit.scrollIntoViewIfNeeded();
+    const box = await submit.boundingBox();
 
     expect(box).not.toBeNull();
     expect(box!.y).toBeGreaterThan(0);
     expect(box!.y + box!.height).toBeLessThanOrEqual(812 - KEYBOARD_PX);
     await lowerKeyboard(page);
     expect(await form.boundingBox()).toEqual(before);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 
   test('moves from a focused password to the two-factor heading before opening a code field', async ({
@@ -270,6 +348,11 @@ test.describe('the keyboard', () => {
     ).toBeVisible();
     await code.click();
     await expect(code).toBeFocused();
+    await reportViewport(page, 455, 16);
+    const submit = page.getByRole('button', { name: 'Continue' });
+    await submit.scrollIntoViewIfNeeded();
+    const action = (await submit.boundingBox())!;
+    expect(action.y + action.height).toBeLessThanOrEqual(471 - (await accessoryClearance(page)));
   });
 
   test('uses full glass on signed-out screens and honours saved device choices', async ({

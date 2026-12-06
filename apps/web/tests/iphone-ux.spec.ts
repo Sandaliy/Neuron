@@ -237,7 +237,7 @@ test('Safari toolbar measurements do not move the fixed bar; blur restores it af
   await expect(nav).toBeHidden();
   await page.getByRole('textbox', { name: 'Translation', exact: true }).blur();
   await expect(nav).toBeVisible();
-  expect((await nav.boundingBox())!.y).toBe(original!.y);
+  await expect.poll(async () => (await nav.boundingBox())?.y).toBe(original!.y);
 });
 
 test('Restart learning retries one reset, preserves the draft and returns to Studying', async ({

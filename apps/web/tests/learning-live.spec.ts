@@ -93,7 +93,7 @@ test('real Deck activation, Study ratings and schedule-free Practice', async ({ 
       timeout: 10_000,
     });
     await page.getByRole('button', { name: 'Study', exact: true }).click();
-    await page.getByRole('button', { name: 'Type your answer', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Type your answer', exact: true }).click();
     await page.getByLabel('Type your answer', { exact: true }).fill('Sorgfaltx');
     await page.getByLabel('Type your answer', { exact: true }).press('Enter');
     await expect(page.getByText('1 extra letter', { exact: true })).toBeVisible();
@@ -135,7 +135,7 @@ test('real Deck activation, Study ratings and schedule-free Practice', async ({ 
       await apply.click();
       if (response === 'listening')
         await page.getByRole('button', { name: 'Replace current run', exact: true }).click();
-      await page.getByRole('button', { name: 'Type your answer', exact: true }).click();
+      await page.getByRole('textbox', { name: 'Type your answer', exact: true }).click();
       await page.getByLabel('Type your answer', { exact: true }).fill('Genauigkeit');
       await page.getByLabel('Type your answer', { exact: true }).press('Enter');
       await expect(page.getByText('Correct', { exact: true })).toBeVisible();

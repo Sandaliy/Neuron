@@ -165,7 +165,7 @@ test('an incompatible Typing draft preserves saved fields and progress until rep
   expect(run).toEqual(original);
   await page.getByRole('button', { name: 'Start a new run', exact: true }).click();
   await page.getByRole('button', { name: 'Replace current run', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Type your answer', exact: true })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Type your answer', exact: true })).toBeVisible();
   await waitForPracticeSave(page);
   expect(run.id).not.toBe(original.id);
   expect(run.back).toBe('term');
@@ -536,7 +536,7 @@ test('Practice keeps setup accessible, resumes exactly, and confirms a changed r
   await page.getByRole('button', { name: 'Replace current run', exact: true }).click();
   await expect(counts.nth(0)).toHaveText('0');
   await expect(counts.nth(1)).toHaveText('0');
-  await expect(page.getByRole('button', { name: 'Type your answer', exact: true })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Type your answer', exact: true })).toBeVisible();
   await expect.poll(() => run?.id).not.toBe(fieldRun);
   await expect.poll(() => run?.response).toBe('typing');
   await waitForPracticeSave(page);
@@ -628,7 +628,7 @@ test('large Practice typing measures input to paint at 4x CPU', async ({
   await page.goto(`/notes?deckId=${deck.id}&learning=practice&entry=setup`);
   await page.getByRole('combobox', { name: 'Response mode', exact: true }).selectOption('typing');
   await page.getByRole('button', { name: 'Start practice', exact: true }).click();
-  await page.getByRole('button', { name: 'Type your answer', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Type your answer', exact: true }).click();
   const session = await page.context().newCDPSession(page);
   await session.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   await page.evaluate(() => {
@@ -724,7 +724,7 @@ for (const mode of ['reveal', 'typing', 'listening'] as const) {
       );
       await expect(answer).toHaveCount(0);
       if (mode !== 'reveal') {
-        await page.getByRole('button', { name: 'Type your answer', exact: true }).click();
+        await page.getByRole('textbox', { name: 'Type your answer', exact: true }).click();
         const field = page.getByRole('textbox', { name: 'Type your answer', exact: true });
         await page.keyboard.type('12u');
         await expect(field).toHaveValue('12u');

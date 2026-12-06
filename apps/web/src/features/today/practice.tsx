@@ -232,7 +232,6 @@ function PersistentPractice({
   const [revealed, setRevealed] = useState(false);
   const [response, setResponse] = useState<PracticeResponse>('reveal');
   const [typed, setTyped] = useState('');
-  const [typingReady, setTypingReady] = useState(false);
   const [interaction, setInteraction] = useState(0);
   const [undo, setUndo] = useState<{ epoch: number; entries: PracticeRun[] }>({
     epoch: state.undoEpoch,
@@ -315,7 +314,6 @@ function PersistentPractice({
     flushSync(() => {
       setTyped('');
       setInteraction((value) => value + 1);
-      setTypingReady(false);
       setRevealed(false);
     });
   }
@@ -354,7 +352,6 @@ function PersistentPractice({
   function reveal() {
     if (!current || revealed || state.committing) return;
     if (screen.current) captureLearningReveal(screen.current);
-    setTypingReady(false);
     setRevealed(true);
   }
   function grade(known: boolean) {
@@ -412,7 +409,6 @@ function PersistentPractice({
       ref={screen}
       data-screen=""
       data-learning-screen={sitting ? '' : undefined}
-      data-typing-ready={typingReady || undefined}
       data-typing-session={
         (sitting && (run?.response === 'typing' || run?.response === 'listening')) || undefined
       }
@@ -691,7 +687,6 @@ function PersistentPractice({
           {current ? (
             <>
               <LearningCard
-                typingReady={typingReady}
                 key={`${current.id}:${interaction}`}
                 identity={current.id}
                 answerFocused={run.response === 'listening'}
@@ -751,8 +746,6 @@ function PersistentPractice({
                       language={language}
                       revealed={revealed}
                       onReveal={() => setRevealed(true)}
-                      ready={typingReady}
-                      onReadyChange={setTypingReady}
                     />
                   ) : undefined
                 }

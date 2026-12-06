@@ -330,9 +330,9 @@ near the 60 Hz display cap are not evidence of a general production speedup.
 
 ## Motion rules
 
-Entrances and exits animate transform and opacity. Inline disclosures and the bounded typing layout
-also interpolate their height. A keyboard resize that would cover an action caps the layout
-immediately. Keep backdrop blur stationary during these layout changes.
+Entrances and exits animate transform and opacity. Inline disclosures and keyboard-aware editing
+surfaces also interpolate height. Constrain editing surfaces to the measured visible area as it
+contracts. Keep the backdrop blur stationary during these layout changes.
 The bounded 160px Practice completion ring is the sole paint exception: its SVG stroke-dashoffset
 and numeric percentage advance together over `--dur-completion` (720 ms, the one duration outside
 the four), on `--ease-inout`, after the panel's own `--dur-2` entrance, without delaying controls.
@@ -355,8 +355,8 @@ fill `forwards`, because something on its way out has to stay where it ended unt
   for it. A Library folder is a query parameter, not a screen, and keeps its mounted tree.
 - Inside a Study or Practice sitting the next card's reading area comes in 20px from the right and
   Undo brings the previous one back from the left; the card surface stays put, so a sitting reads as
-  one card being turned. The frame stays anchored while the typing layout fits into the viewport
-  left by the keyboard. The field moves into a safe position before focus.
+  one card being turned. The typing layout follows measured keyboard coverage. Focusing the answer
+  field alone leaves the card at its current size.
 - Dialogs grow from 8px below at scale 0.96 and leave towards 6px below at scale 0.98. Panel and scrim
   use `--dur-3` in both directions. The portal band stays mounted through the exit. The panel takes
   focus on entry so a text field does not open the keyboard during the entrance.
@@ -414,82 +414,40 @@ movement cannot hide a layout change.
 
 ## The keyboard, and where the bottom of the screen is
 
-The two hardest things about a phone browser, and the two the interface was worst at.
+The shell's top padding includes the device safe area at every breakpoint. A stationary canvas
+cover keeps scrolling content out of the installed phone's status area.
 
-The shell's top padding includes `--safe-top` at every breakpoint. A stationary canvas-colored
-cover occupies that inset above scrolling content, so headings cannot paint into the installed
-phone's status area. It has no pointer interaction or viewport subscription.
+The shared viewport tracker samples once per frame. A focused editable field can start a keyboard
+session when the visual viewport loses enough height at normal scale. Measured coverage continues
+through focus handoffs and blur until the viewport returns. If the browser leaves a stale reading
+after blur, a fallback clears it once the reading stops changing. Focus and browser chrome alone
+leave the keyboard layout idle.
 
-**A `position: fixed` element is placed against the layout viewport**, and the bottom navigation relies
-on that native Safari positioning. It does not receive a second browser-chrome translation. The viewport
-tracker detects keyboard coverage at normal scale while an editable field is focused. It follows
-the remaining occlusion while Safari pans and briefly retains the geometry after blur while the
-keyboard retracts. Ordinary document forms use native focus scrolling. A dialog can reveal a field
-by scrolling its own body.
+| Variable                   | Reading                                                         |
+| -------------------------- | --------------------------------------------------------------- |
+| `--visual-viewport-height` | Measured height of the visible viewport                         |
+| `--visual-viewport-top`    | Layout-relative top edge while the software keyboard is visible |
+| `--keyboard-inset`         | Covered bottom edge after accounting for viewport panning       |
+| `--keyboard-accessory`     | Clearance for the iOS floating form toolbar                     |
+| `--editor-height`          | Height available to the editing surface after toolbar clearance |
 
-| Variable                   | Is                                                  | Used by                                    |
-| -------------------------- | --------------------------------------------------- | ------------------------------------------ |
-| `--keyboard-inset`         | The remaining covered bottom area with a keyboard   | Dialog and keyboard-aware layout           |
-| `--keyboard-accessory`     | Extra clearance for the iOS floating input toolbar  | Dialogs, toasts, authentication and typing |
-| `--chrome-inset`           | Always effectively zero for native fixed navigation | Compatibility variable                     |
-| `--visual-viewport-height` | How tall the part on screen actually is             | The band a dialog is centred in            |
-| `--visual-viewport-top`    | Where the part on screen starts                     | The top edge of that band                  |
-| `data-keyboard` on `html`  | `open` or `closed`                                  | Anything that hides or tightens for a key  |
+Authentication and dialog panels center within the shared editing band. The band uses the safe
+area still inside the visual viewport. Forms that fit stay centered. A tall authentication form
+scrolls within its own frame, while a dialog normally keeps its heading and footer in place and
+scrolls its body. An exceptionally short dialog band scrolls the whole panel so every control is
+reachable. Compose dialog forms with `DIALOG_FORM`, `DialogBody` and `DialogFooter`. At 375 by 812,
+fixed-form dialogs fit in English with the keyboard closed, as checked by `tests/dialogs.spec.ts`.
 
-Signed-out forms share a branded frame centred within the small viewport. When the keyboard opens,
-the document gains scroll room below it without recentering the form under the focused field.
-Sign-in hands focus to the two-factor heading. The code input opens the keypad when activated.
+The viewport tracker reveals a focused editor within its editing surface when focus or height
+changes and the field is clipped. Native focus scrolling handles ordinary document forms. Sign-in
+hands focus to the two-factor heading. The code input opens the keypad when activated.
 
-The tab bar's own offset is `max(safe-area-inset-bottom - 12px, 8px)`, not the safe area plus a gap. A
-phone's home indicator occupies 34 pixels and a floating bar is meant to sit close to it, the way the
-platform's own do; a gap on top of that left the bar hovering 54 pixels up, which reads as a bar that
-has come loose.
+The tab bar leaves while the keyboard is visible. Its native fixed positioning follows browser
+chrome, and its offset is `max(safe-area-inset-bottom - 12px, 8px)`.
 
-**A dialog is centred in the part of the page a person can see.** `[data-dialog-band]` is a full width
-band as tall as `--visual-viewport-height`, and the dialog is centred inside it, so when the keyboard
-takes the bottom 336 pixels the band becomes 476 tall and the dialog moves up with it. The band carries
-the `z-index`, not the dialog: a fixed element creates a stacking context of its own, so a number on
-the dialog inside counts for nothing against the scrim outside it.
-
-The band centres its dialog with `margin: auto` and scrolls, and neither is
-decoration. Flex alignment centres by overflowing equally in both directions, so a dialog taller than
-the band loses its top edge off the top of the screen with no way to scroll back to it, and one
-Android browser reports a visible height smaller than the truth while its keyboard animates. An
-automatic margin centres what fits and resolves to zero when nothing does; the scroll is what makes a
-dialog reachable even when the measurement is wrong. `tests/keyboard.spec.ts` sets the band to 200
-pixels and checks the top edge is still on screen.
-
-A dialog used to be a sheet against the bottom edge on a phone. That is the wrong shape for anything
-with more than a field in it. A sheet grows upward from the bottom, so its heading is at the top of a
-tall box and its content is at the foot of the screen; setting up the second factor put the QR code,
-the setup key, the field for the code and the button in that order below the fold, and every one of
-them needs the keyboard. Centred, the same content is measured against the middle of the screen and
-both edges give way at once.
-
-**Fixed-form dialogs fit without scrolling, at 375 by 812, in the active English presentation.** That is a rule
-and it is measured: `tests/dialogs.spec.ts` opens every dialog in the app and fails if the scrolling
-part holds more than it can show. Variable-length Deck and field pickers are the exception: only their list scrolls, with heading and Apply fixed. A fixed form that does not fit is a screen that wants splitting into
-steps, and setting up the second factor is now four of them rather than three.
-
-**A dialog is still three parts, not one scrolling block.** A heading that stays, a body that scrolls
-if it has to, and a footer that stays. Compose one with `DialogBody`, `DialogFooter` and, when there is
-a form involved, `DIALOG_FORM` on the form itself so the form is the column rather than the dialog.
-Anything that has to be answered before the action goes in the footer with it: the box confirming the
-recovery codes have been saved is there, because at the foot of a scrolling column it was below the
-fold while the button it unlocks was above it.
-
-Signed-out forms share a card with a stable top margin on phones. Native focus scrolling reveals
-fields, with space reserved below the card for the keyboard. On larger pointer-driven screens, the
-card centres vertically when it fits. Registration recovery codes enter as a new screen in the same
-frame, and focus moves to its heading. In two-factor setup, the QR and manual-key views share one
-body area so changing methods keeps the title and actions in place.
-
-**The tab bar leaves.** It belongs to the bottom of the screen and the keyboard has taken that. Native
-fixed positioning handles Safari's browser chrome without an additional lift. Blur, resize, pageshow,
-and visibility changes remeasure so stale geometry cannot leave navigation hidden.
-
-These are checked in `tests/keyboard.spec.ts`, which stages a 336 pixel keyboard by setting the variables
-the tracker sets and then measures where things actually are.
+`tests/keyboard.spec.ts` and `tests/rich-study.spec.ts` stage visual viewport measurements in real
+browser engines. Run the same flows on iPhone Safari and the Home Screen app to verify the native
+timing and toolbar position.
 
 ---
 
@@ -807,28 +765,16 @@ Active Study and Practice own their exit and bottom actions; global navigation i
 `LearningCard` reserves a stable reading area with internal overflow. The prompt and target answer use
 `--type-learning-prompt` and `--type-learning-answer` (36–56px, platform UI font, primary contrast).
 Reveal moves the same prompt upward over 340ms while the divider draws and the answer enters.
-Submission captures the displayed prompt and surface before blur, then commits feedback, reveal
-and the end of keyboard-ready composition together. The final reading layout settles once; a separate
-visual surface expands with scaleY and a bounded clipping mask while the prompt follows its measured
-transform. This avoids height animation and repeated reading-layout work. Panels and cards glass uses
-the stationary shell backdrop, with its existing tint, rim and device effect limits. Native keyboard-close
-samples do not recompose the revealed layout. There is no idle frame polling or retargeting on unrelated
-renders. Interrupted encounters cancel their animations; reduced motion goes directly to the final composition. Advancement and Undo never retain another encounter's content.
+Submission captures the displayed prompt and surface before blur, then commits feedback and reveal.
+A separate visual surface and a bounded clipping mask let the prompt and answer move independently
+of the keyboard. The shell backdrop retains the tint, rim and device effect limits. Interrupted
+encounters cancel their animations and reduced motion goes directly to the final layout.
 
-The response field belongs inside this learning surface. Active Study and Practice stay fixed to the
-layout viewport and do not subscribe to visual-viewport measurements. Before native focus, tapping the
-typed-response activator synchronously establishes a keyboard-ready composition and places the input
-above the expected keyboard band on phone widths. Desktop keeps the normal reading height. Focus remains
-inside that same activation gesture. Safari's keyboard
-then enters below the anchored surface without a second learning-frame geometry commit. The card consumes
-the remaining visible band after header, response, actions, and safe areas; the prompt and action remain
-reachable. Persistent header and progress controls keep their anchors through focus. Input
-stays at least 16px. Return, explicit newline insertion and Check share one local submission path;
-submitted text is captured before blur, and ordinary blur retains the draft visibly in the activator.
-The input remains mounted through keyboard dismissal so a late native submit can still reach its form.
-Empty or composing Return does not check. Feedback and ratings remain available without
-transport. Long reading content scrolls within the card; grading remains outside it. Unusually small
-viewports and enlarged text are checked in browser coverage and remain part of physical-device acceptance.
+The real answer field and Check action stay in the same place in the card through focus and blur.
+On touch viewports the card fills the measured visible band after the header, actions and safe areas.
+The band can scroll when the card and actions genuinely need more room. Show Answer reveals the answer
+directly, while Check, Return and explicit newline insertion evaluate the draft locally. Empty or
+composing Return leaves the question open. Feedback and ratings remain available without transport.
 
 Spelling alignment preserves submitted casing and text. Correct characters use `--text-correct`;
 errors use the error tone and an underline, with a dotted insertion for omitted characters. The target
