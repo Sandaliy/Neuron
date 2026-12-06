@@ -230,19 +230,14 @@
     --bar-height: 60px;
     --bar-inset: max(calc(var(--safe-bottom) - 12px), 8px);
 
-    /*
-     * How much of the page the on-screen keyboard is covering, and how tall the
-     * part actually on screen is. src/lib/viewport.ts overwrites both while a
-     * keyboard is open. These are the answers before it has, and the answers on
-     * a browser with no visual viewport to ask.
-     */
     --keyboard-inset: 0px;
     --keyboard-accessory: 0px;
-    --visual-viewport-height: 100svh;
+    --visual-viewport-height: 100dvh;
     --visual-viewport-top: 0px;
-
-    /* Native fixed navigation follows browser chrome without an extra lift. */
-    --chrome-inset: 0px;
+    --editor-height: 100dvh;
+    --keyboard-toolbar-inset: 0px;
+    --editor-safe-top: var(--safe-top);
+    --editor-safe-bottom: var(--safe-bottom);
 
     background-color: var(--bg-canvas);
     -webkit-text-size-adjust: 100%;
@@ -252,6 +247,13 @@
   html[data-keyboard-platform='ios'] {
     /* Safari can leave the floating form toolbar inside the reported viewport. */
     --keyboard-accessory: 48px;
+  }
+
+  html[data-keyboard='open'] {
+    --keyboard-toolbar-inset: var(--keyboard-accessory);
+    --editor-height: calc(var(--visual-viewport-height) - var(--keyboard-toolbar-inset));
+    --editor-safe-top: max(0px, var(--safe-top) - var(--visual-viewport-top));
+    --editor-safe-bottom: 0px;
   }
 
   body {
@@ -857,66 +859,39 @@
     box-shadow: none;
   }
 
-  /*
-   * A dialog is centred in the part of the page a person can actually see.
-   *
-   * `--visual-viewport-height` is that part, measured by `src/lib/viewport.ts`,
-   * so the band the dialog is centred in shrinks with the keyboard and the
-   * dialog moves up with it. Height rather than `inset-0`, because a fixed
-   * element is placed against the layout viewport and iOS does not shrink that
-   * for a keyboard: centring in the layout viewport would put a dialog behind
-   * the keys.
-   *
-   * The band takes no pointer events, so a press in the margin around the
-   * dialog reaches the scrim and dismisses it the way a press on the scrim
-   * does.
-   */
-  [data-dialog-band] {
+  /* Editable surfaces share one visible band. Follow the measured edge when
+     space contracts. Interpolate into newly available space between samples. */
+  :is([data-dialog-band], .neu-auth) {
     position: fixed;
-    /*
-     * Where the visible part of the page starts. On iOS the visual viewport
-     * scrolls independently of the layout viewport while the keyboard is up, so
-     * `top: 0` is a point above the screen and a dialog placed there is gone.
-     */
     top: var(--visual-viewport-top);
-    left: 0;
-    right: 0;
-    /*
-     * Above the scrim, and the number has to live here rather than on the
-     * dialog inside. A fixed element creates a stacking context of its own, so
-     * a `z-50` on the dialog is scoped to this band and counts for nothing
-     * against the scrim outside it: the scrim was painted over the dialog and
-     * swallowed every press aimed at it.
-     */
-    z-index: 50;
-    height: var(--visual-viewport-height);
+    inset-inline: 0;
+    height: var(--editor-height);
+    max-height: var(--editor-height);
     display: flex;
-    /*
-     * Two things, and both are about what happens when the measurement is
-     * wrong or the dialog is taller than the room.
-     *
-     * `margin: auto` on the child rather than `align-items: center`. Flex
-     * alignment centres by overflowing equally in both directions, so a dialog
-     * taller than the band loses its top edge off the top of the screen, and
-     * there is no scrolling back to it. An automatic margin centres what fits
-     * and resolves to zero when nothing does.
-     *
-     * And the band scrolls. If a browser ever reports a visible height shorter
-     * than the truth, the dialog is still reachable by dragging instead of
-     * being stranded half off the screen.
-     */
     overflow-y: auto;
     overscroll-behavior: contain;
+    overflow-anchor: none;
+    transition: height var(--dur-3) var(--ease-inout);
+  }
+
+  [data-dialog-band] {
+    z-index: 50;
+    container-type: size;
     padding: var(--u-4);
-    padding-top: calc(var(--safe-top) + var(--u-4));
+    padding-top: calc(var(--editor-safe-top) + var(--u-4));
+    padding-bottom: calc(var(--editor-safe-bottom) + var(--u-4));
   }
 
   [data-dialog-band] > * {
     margin: auto;
   }
 
-  [data-keyboard='open'] [data-dialog-band] {
-    padding-bottom: calc(var(--u-4) + var(--keyboard-accessory));
+  /* At very short heights the heading and footer would consume the body.
+     Scroll the whole panel in the band so every control stays reachable. */
+  @container (height < 190px) {
+    [data-dialog-band] > .neu-dialog {
+      max-height: none;
+    }
   }
 
   /* Radix Presence sees the portal's direct child. Keep the band around
@@ -941,36 +916,23 @@
 
   [data-dialog-body] {
     scroll-padding-block: var(--u-2);
+    overflow-anchor: none;
   }
 
-  /*
-   * The tab bar rides above the browser's own furniture, and it does it on the
-   * compositor.
-   *
-   * `--chrome-inset` is how much of the layout viewport Safari's toolbar is
-   * covering, and it changes every time that toolbar slides in or out, which is
-   * every time the page is scrolled the other way. Written into `bottom` that
-   * was a layout change per step and the bar arrived in visible jumps. `translate`
-   * is a separate property from `transform`, so the lift composes with the
-   * keyboard exit below instead of fighting it, and both are work the compositor
-   * already does.
-   *
-   * The transition is what turns iOS reporting the change in two or three coarse
-   * steps into one glide. The bar is following a toolbar that is itself
-   * animating, so arriving a fraction behind it reads as deliberate, where
-   * teleporting to each reported value reads as a fault.
-   */
+  [data-dialog-body] > * {
+    flex-shrink: 0;
+  }
+
+  /* Fixed navigation follows browser chrome natively. Its hit area leaves
+     immediately on keyboard entry, with visibility following the fade. */
   [data-g='tabbar'] {
-    translate: 0 calc(-1 * var(--chrome-inset));
     transition:
-      translate var(--dur-3) var(--ease-inout),
       transform var(--dur-3) var(--ease-exit),
-      opacity var(--dur-2) var(--ease-exit);
+      opacity var(--dur-2) var(--ease-exit),
+      visibility 0s;
   }
 
-  /* A toast sits above the bar, so it rides on the same lift. */
   [data-toasts] {
-    translate: 0 calc(-1 * var(--chrome-inset));
     transition: translate var(--dur-3) var(--ease-inout);
     padding-bottom: calc(var(--bar-height) + var(--bar-inset) + 10px);
   }
@@ -994,6 +956,7 @@
    * back from.
    */
   [data-keyboard='open'] [data-g='tabbar'] {
+    transition-delay: 0s, 0s, var(--dur-2);
     opacity: 0;
     transform: translateY(var(--u-2));
     visibility: hidden;
@@ -1484,16 +1447,16 @@
 }
 
 .neu-auth {
-  padding-bottom: var(--keyboard-inset);
-}
-.neu-auth-frame {
-  min-height: 100svh;
-  justify-content: center;
-  padding-top: calc(var(--safe-top) + var(--u-4));
-  padding-bottom: calc(var(--safe-bottom) + clamp(24px, 7svh, 64px));
+  padding-top: calc(var(--editor-safe-top) + var(--u-4));
+  padding-bottom: calc(var(--editor-safe-bottom) + clamp(24px, 7svh, 64px));
+  scroll-padding-block: var(--u-3);
 }
 [data-keyboard='open'] .neu-auth {
-  padding-bottom: calc(var(--keyboard-inset) + var(--keyboard-accessory));
+  padding-bottom: var(--u-3);
+}
+.neu-auth-frame {
+  margin-block: auto;
+  flex-shrink: 0;
 }
 .neu-auth-in {
   animation: neu-reveal var(--dur-3) var(--ease-enter) backwards;
@@ -1502,6 +1465,7 @@
 /* The learning frame stays anchored. Only the sitting inside it fits to
  * the usable part of the visual viewport while the keyboard is present. */
 [data-shell-content]:has([data-learning-screen]) {
+  --shell-top-gap: var(--u-3);
   position: fixed;
   top: 0;
   inset-inline: 0;
@@ -1511,7 +1475,8 @@
 }
 @media (min-width: 640px) {
   [data-shell-content]:has([data-learning-screen]) {
-    padding-top: calc(var(--safe-top) + var(--u-6));
+    --shell-top-gap: var(--u-6);
+    padding-top: calc(var(--safe-top) + var(--shell-top-gap));
     padding-bottom: calc(var(--safe-bottom) + var(--u-2));
   }
 }
@@ -1527,37 +1492,29 @@
   --learning-space: clamp(8px, 1.5svh, 16px);
   gap: var(--learning-space);
 }
-@media (max-width: 639px) {
-  .neu-session[data-typing-ready] {
-    /* Place the input above the likely keyboard before calling focus.
-       The visual viewport takes over as soon as it reports a keyboard. */
-    height: calc(
-      100% - clamp(258px, 36svh, 345px) - var(--keyboard-accessory) + var(--safe-bottom)
-    );
-    --learning-space: 8px;
-  }
-}
 @media (max-width: 639px), (pointer: coarse) {
-  .neu-session[data-typing-session]:not([data-typing-ready]) {
+  .neu-session[data-typing-session] {
+    overflow-y: auto;
+    overflow-anchor: none;
+    overscroll-behavior: contain;
+    scroll-padding-block: var(--u-2);
+    --learning-space: clamp(8px, 1svh, 12px);
     transition: height var(--dur-learning) var(--ease-inout);
   }
+
   [data-keyboard='open'] .neu-session[data-typing-session] {
     --learning-pan: max(0px, calc(var(--visual-viewport-top) - var(--safe-top)));
     --learning-height: calc(
-      100% - var(--learning-pan) -
-        max(0px, var(--keyboard-inset) + var(--keyboard-accessory) - var(--safe-bottom))
+      var(--editor-height) - var(--editor-safe-top) - var(--shell-top-gap) - var(--u-2) - 1px
     );
     margin-top: var(--learning-pan);
     height: var(--learning-height);
-    /* A late shrink has to move controls out of the keyboard's hit area now. */
     max-height: var(--learning-height);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    --learning-space: 8px;
-    transition: height var(--dur-learning) var(--ease-inout);
   }
-  [data-keyboard='open'] .neu-session[data-typing-session] .neu-learning-card {
-    min-height: 124px;
+
+  .neu-session[data-typing-session] .neu-learning-card {
+    /* Leave room to read a normal prompt above the editor on short screens. */
+    min-height: 176px;
   }
 }
 .neu-session .neu-practice-progress {

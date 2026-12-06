@@ -84,6 +84,65 @@ const plan = (card: typeof base) => ({
   },
 });
 
+test('Study keeps the card stable on a held check and retains the draft after dismissal', async ({
+  page,
+  browserName,
+}) => {
+  await usePreferences(page, { locale: 'en', theme: 'dark' });
+  await useFixtures(page, { decks: [deck], notes: [note] });
+  await page.route('**/api/study/session', (route) => route.fulfill({ json: plan(base) }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Study', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Type your answer', exact: true }).click();
+  const input = page.getByRole('textbox', { name: 'Type your answer', exact: true });
+  await input.fill('Sorgfaltx');
+
+  const setLoss = (loss: number) =>
+    page.evaluate((pixels) => {
+      Object.defineProperty(window.visualViewport!, 'height', {
+        configurable: true,
+        get: () => window.innerHeight - pixels,
+      });
+      window.visualViewport!.dispatchEvent(new Event('resize'));
+    }, loss);
+  await setLoss(330);
+  await expect(page.locator('html')).toHaveAttribute('data-keyboard', 'open');
+  const check = page.getByRole('button', { name: 'Check answer' });
+  await check.click({ trial: true });
+  const button = (await check.boundingBox())!;
+  const card = page.locator('.neu-learning-card');
+  const before = await card.boundingBox();
+  const target = { x: button.x + button.width / 2, y: button.y + button.height / 2 };
+  if (browserName === 'chromium' && page.viewportSize()!.width < 640) {
+    const touch = await page.context().newCDPSession(page);
+    await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [target] });
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ ...target, y: target.y - 65 }],
+    });
+    await expect(input).toBeFocused();
+    expect(await card.boundingBox()).toEqual(before);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await touch.detach();
+  } else {
+    await page.mouse.move(target.x, target.y);
+    await page.mouse.down();
+    await page.mouse.move(target.x, target.y - 65, { steps: 4 });
+    await expect(input).toBeFocused();
+    expect(await card.boundingBox()).toEqual(before);
+    await page.mouse.up();
+  }
+  await expect(input).toHaveValue('Sorgfaltx');
+  await input.blur();
+  await setLoss(0);
+  await expect(page.locator('html')).toHaveAttribute('data-keyboard', 'closed');
+  await expect(page.getByRole('button', { name: 'Show answer' })).toBeVisible();
+  await expect(check).toBeEnabled({ timeout: 2000 });
+  await check.click();
+  await expect(page.getByRole('status')).toContainText('1 extra letter');
+});
+
 test('Practice after Study owns history through the Deck chooser and returns to completion', async ({
   page,
 }) => {
@@ -204,7 +263,7 @@ for (const screen of ['Study', 'Practice'] as const)
           JSON.stringify({ browser: info.project.name, screen, response, ...idle }),
         );
       }
-      await page.getByRole('button', { name: 'Type your answer', exact: true }).click();
+      await page.getByRole('textbox', { name: 'Type your answer', exact: true }).click();
       const input = page.getByRole('textbox', { name: 'Type your answer', exact: true });
       await input.fill('Sorgfalt');
       const profile =
@@ -376,7 +435,7 @@ for (const screen of ['Study', 'Practice'] as const)
           exact: screen !== 'Study',
         })
         .click();
-      await page.getByRole('button', { name: 'Type your answer', exact: true }).click();
+      await page.getByRole('textbox', { name: 'Type your answer', exact: true }).click();
       await page.getByRole('textbox', { name: 'Type your answer', exact: true }).fill('Baum');
       await beginLearningFrames(page);
       await page.evaluate((screen) => {
@@ -590,7 +649,7 @@ for (const reduced of [false, true])
     await expect(page.locator('[data-shell-content]')).toHaveCSS('position', 'fixed');
     await page.evaluate(() => document.fonts.ready);
     const before = await surface.boundingBox();
-    await page.getByRole('button', { name: 'Type your answer', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Type your answer', exact: true }).click();
     await page.getByLabel('Type your answer').fill('Sorgfaltx');
     const started = Date.now();
     await page.getByLabel('Type your answer').press('Enter');
@@ -707,7 +766,7 @@ for (const screen of ['Study', 'Practice'] as const)
     await expect(
       page.getByText('A usable voice for this language is not available yet.'),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Type your answer', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Type your answer', exact: true }).click();
     await page.getByRole('textbox', { name: 'Type your answer' }).fill('Sorgfaltx');
     if (screen === 'Study')
       await page.getByRole('textbox', { name: 'Type your answer' }).press('Enter');
@@ -770,7 +829,7 @@ for (const direction of ['production', 'listening'] as const)
     await page.getByRole('link', { name: 'Today' }).click();
     await page.getByRole('button', { name: 'Study', exact: true }).click();
     await expect(
-      page.getByRole('button', {
+      page.getByRole(direction === 'production' ? 'textbox' : 'button', {
         name: direction === 'production' ? 'Type your answer' : 'Play audio',
       }),
     ).toBeVisible();
@@ -855,7 +914,7 @@ test('opening a direction that progression opened a moment earlier refreshes qui
 
 for (const screen of ['Study', 'Practice'] as const)
   for (const reduced of [false, true])
-    test(`${screen} positions Typing before focus and follows the usable keyboard area, reduced=${reduced}`, async ({
+    test(`${screen} keeps Typing stable on focus and fits the measured keyboard area, reduced=${reduced}`, async ({
       page,
     }, info) => {
       await usePreferences(page, { locale: 'en', theme: 'dark' });
@@ -891,26 +950,27 @@ for (const screen of ['Study', 'Practice'] as const)
         page.viewportSize()!.width < 640 ? '59px' : '71px',
       );
       await page.evaluate(() => document.fonts.ready);
+      await frame.evaluate(async (element) => {
+        await Promise.all(
+          element
+            .getAnimations({ subtree: true })
+            .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
+            .map((animation) => animation.finished.catch(() => undefined)),
+        );
+      });
       const normal = await card.boundingBox();
       const initialFrame = await frame.boundingBox();
       const header = await page.locator('.neu-session > header').boundingBox();
       const progress =
         screen === 'Practice' ? await page.locator('.neu-practice-progress').boundingBox() : null;
-      await page.getByRole('button', { name: 'Type your answer', exact: true }).click();
+      await page.getByRole('textbox', { name: 'Type your answer', exact: true }).click();
       const input = page.getByLabel('Type your answer', { exact: true });
       await expect(input).toBeFocused();
-      await expect(page.locator('.neu-session')).toHaveAttribute('data-typing-ready', 'true');
       expect(await page.locator('.neu-session > header').boundingBox()).toEqual(header);
       if (progress)
         expect(await page.locator('.neu-practice-progress').boundingBox()).toEqual(progress);
       const phone = page.viewportSize()!.width < 640;
-      if (phone)
-        await expect.poll(async () => (await card.boundingBox())?.height).toBeLessThan(350);
-      const ready = await card.boundingBox();
-      if (phone) {
-        expect(ready!.height).toBeLessThan(normal!.height);
-        expect(ready!.height).toBeGreaterThanOrEqual(124);
-      } else expect(Math.abs(ready!.height - normal!.height)).toBeLessThanOrEqual(16);
+      await expect.poll(() => card.boundingBox()).toEqual(normal);
       const full = await page.evaluate(() => window.innerHeight);
       const accessory = await page.evaluate(() =>
         Number.parseFloat(
@@ -974,7 +1034,11 @@ for (const screen of ['Study', 'Practice'] as const)
         expect(field!.y + field!.height).toBeLessThanOrEqual(usableBottom - 8);
         expect(usableBottom - (action!.y + action!.height)).toBeGreaterThanOrEqual(8);
         expect(usableBottom - (action!.y + action!.height)).toBeLessThan(90);
-      } else expect(action!.y - (ready!.y + ready!.height)).toBeLessThan(24);
+      } else expect(action!.y - (normal!.y + normal!.height)).toBeLessThan(24);
+      const prompt = (await card.locator('.neu-learning-prompt').boundingBox())!;
+      const reading = (await card.locator('.neu-learning-reading').boundingBox())!;
+      expect(prompt.y).toBeGreaterThanOrEqual(reading.y);
+      expect(prompt.y + prompt.height).toBeLessThanOrEqual(reading.y + reading.height + 1);
       expect(await input.evaluate((element) => getComputedStyle(element).fontSize)).toBe('16px');
       await page.screenshot({ path: info.outputPath(`typing-ready-${screen}-${reduced}.png`) });
       await input.fill('Sorgfalt');
@@ -999,7 +1063,9 @@ for (const screen of ['Study', 'Practice'] as const)
     [667, 390],
     [932, 590],
   ] as const)
-    test(`${screen} fills the keyboard-ready space at ${height}px`, async ({ page }) => {
+    test(`${screen} fills the visible space at ${height}px with every control reachable`, async ({
+      page,
+    }) => {
       await page.setViewportSize({ width: 375, height });
       await usePreferences(page, { locale: 'en', theme: 'dark' });
       await useFixtures(page, { decks: [deck], notes: [note] });
@@ -1024,7 +1090,7 @@ for (const screen of ['Study', 'Practice'] as const)
         document.documentElement.style.setProperty('--safe-bottom', '34px');
         document.documentElement.style.fontSize = '125%';
       });
-      await page.getByRole('button', { name: 'Type your answer', exact: true }).click();
+      await page.getByRole('textbox', { name: 'Type your answer', exact: true }).click();
       const input = page.getByLabel('Type your answer', { exact: true });
       await expect(input).toBeFocused();
       await page.evaluate((visible) => {
@@ -1035,17 +1101,29 @@ for (const screen of ['Study', 'Practice'] as const)
         window.visualViewport!.dispatchEvent(new Event('resize'));
       }, visibleTop);
       await expect(page.locator('html')).toHaveAttribute('data-keyboard', 'open');
-      await page.locator('.neu-session').evaluate(async (session) => {
-        await Promise.all(session.getAnimations().map((animation) => animation.finished));
+      const session = page.locator('.neu-session');
+      const scrollable = await session.evaluate(async (element) => {
+        await Promise.all(element.getAnimations().map((animation) => animation.finished));
+        return element.scrollHeight > element.clientHeight;
       });
       const card = await page.locator('.neu-learning-card').boundingBox();
-      const action = await page.getByRole('button', { name: 'Show answer' }).boundingBox();
       const field = await input.boundingBox();
-      expect(card!.height).toBeGreaterThanOrEqual(height === 667 ? 124 : 290);
-      expect(action!.y - (card!.y + card!.height)).toBeLessThan(24);
-      expect(visibleTop - (action!.y + action!.height)).toBeGreaterThanOrEqual(0);
-      expect(visibleTop - (action!.y + action!.height)).toBeLessThan(90);
-      expect(field!.y + field!.height).toBeLessThan(visibleTop - 12);
+      const accessory = await page.evaluate(() =>
+        parseFloat(
+          getComputedStyle(document.documentElement).getPropertyValue('--keyboard-accessory'),
+        ),
+      );
+      const bottom = visibleTop - accessory;
+      expect(card!.height).toBeGreaterThanOrEqual(height === 667 ? 176 : 290);
+      expect(field!.y + field!.height).toBeLessThan(bottom);
+      const show = page.getByRole('button', { name: 'Show answer' });
+      if (scrollable) {
+        expect(height).toBe(667);
+        await show.scrollIntoViewIfNeeded();
+      }
+      const action = (await show.boundingBox())!;
+      expect(bottom - (action.y + action.height)).toBeGreaterThanOrEqual(0);
+      expect(bottom - (action.y + action.height)).toBeLessThan(42);
     });
 
 for (const screen of ['Study', 'Practice'] as const)
@@ -1085,15 +1163,15 @@ for (const screen of ['Study', 'Practice'] as const)
       await page.getByRole('combobox', { name: 'Response mode' }).selectOption('typing');
       await page.getByRole('button', { name: 'Start practice', exact: true }).click();
     }
-    await page.getByRole('button', { name: 'Type your answer', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Type your answer', exact: true }).click();
     const first = page.getByLabel('Type your answer', { exact: true });
     await expect(first).toBeFocused();
     await first.press('Enter');
     await expect(page.locator('.neu-spelling')).toHaveCount(0);
     await first.fill('Sorgfaltx');
     await first.blur();
-    await expect(page.locator('.neu-session')).not.toHaveAttribute('data-typing-ready', 'true');
-    await page.getByRole('button', { name: 'Type your answer', exact: true }).click();
+    await expect(first).not.toBeFocused();
+    await page.getByRole('textbox', { name: 'Type your answer', exact: true }).click();
     await expect(first).toBeFocused();
     await expect(first).toHaveValue('Sorgfaltx');
     await first.fill('Sorgfalt');
@@ -1102,7 +1180,7 @@ for (const screen of ['Study', 'Practice'] as const)
     if (screen === 'Study') await page.getByRole('button', { name: /^Good / }).click();
     else await page.getByRole('button', { name: 'Known', exact: true }).click();
     await expect(page.getByText('tree', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Type your answer', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Type your answer', exact: true }).click();
     await expect(page.getByLabel('Type your answer', { exact: true })).toBeFocused();
   });
 
@@ -1128,7 +1206,7 @@ for (const [scenario, submitted] of [
     );
     await page.goto('/');
     await page.getByRole('button', { name: 'Study', exact: true }).click();
-    await page.getByRole('button', { name: 'Type your answer', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Type your answer', exact: true }).click();
     const input = page.getByLabel('Type your answer', { exact: true });
     await input.fill(submitted);
     await input.press('Enter');

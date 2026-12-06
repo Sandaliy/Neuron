@@ -6,14 +6,11 @@ import { TypedResponse } from './typed-response';
 
 function Fixture({ reveal }: { reveal: () => void }) {
   const [value, onChange] = useState('');
-  const [ready, onReadyChange] = useState(true);
   const [revealed, setRevealed] = useState(false);
   return (
     <TypedResponse
       value={value}
       onChange={onChange}
-      ready={ready}
-      onReadyChange={onReadyChange}
       answer="Sorgfalt"
       language="de"
       revealed={revealed}
@@ -55,8 +52,7 @@ describe('typed response submission', () => {
       }
       expect(reveal).toHaveBeenCalledTimes(1);
       expect(screen.getByLabelText(/^Your answer: Sorgfaltx\./)).toBeVisible();
-      fireEvent.submit(document.querySelector('form')!);
-      expect(reveal).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     });
   }
   it('preserves a non-empty draft through blur and ignores empty or composing Return', () => {
@@ -71,8 +67,7 @@ describe('typed response submission', () => {
     expect(reveal).not.toHaveBeenCalled();
     fireEvent.compositionEnd(input);
     fireEvent.blur(input);
-    expect(screen.getByRole('button', { name: 'Type your answer' })).toHaveTextContent('Sorg');
-    fireEvent.click(screen.getByRole('button', { name: 'Type your answer' }));
+    expect(screen.getByRole('button', { name: 'Check answer' })).toBeEnabled();
     expect(screen.getByRole('textbox')).toHaveValue('Sorg');
     expect(reveal).not.toHaveBeenCalled();
   });

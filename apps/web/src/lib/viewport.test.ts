@@ -57,37 +57,17 @@ function variables() {
 
   return {
     inset: style.getPropertyValue('--keyboard-inset'),
-    chrome: style.getPropertyValue('--chrome-inset'),
     height: style.getPropertyValue('--visual-viewport-height'),
   };
 }
 
 describe('tracking the visual viewport', () => {
-  it('leaves learning geometry to its anchored composition during keyboard events', async () => {
-    const screen = document.createElement('section');
-    screen.dataset['learningScreen'] = '';
-    document.body.append(screen);
-    const { trackViewport } = await import('./viewport');
-    stop = trackViewport();
-    for (const [height, top] of [
-      [690, 40],
-      [510, 180],
-      [610, 260],
-      [476, 70],
-      [476, 180],
-    ] as [number, number][]) {
-      await report({ height, offsetTop: top });
-      expect(variables().height).toBe(`${height}px`);
-    }
-    expect(document.documentElement.style.getPropertyValue('--learning-viewport-height')).toBe('');
-    expect(document.documentElement.style.getPropertyValue('--learning-viewport-top')).toBe('');
-  });
   it('reports no keyboard when nothing is covering the page', async () => {
     const { trackViewport } = await import('./viewport');
 
     stop = trackViewport();
 
-    expect(variables()).toEqual({ inset: '0px', chrome: '0px', height: '812px' });
+    expect(variables()).toEqual({ inset: '0px', height: '812px' });
   });
 
   it('does not reposition a dialog for viewport panning without a detected keyboard', async () => {
@@ -109,7 +89,7 @@ describe('tracking the visual viewport', () => {
     await report({ height: 476 });
 
     // 812 laid out, 476 visible: the keyboard has 336 of it.
-    expect(variables()).toEqual({ inset: '336px', chrome: '0px', height: '476px' });
+    expect(variables()).toEqual({ inset: '336px', height: '476px' });
   });
 
   it('reports no keyboard when the layout viewport shrank with it', async () => {
@@ -214,6 +194,7 @@ describe('tracking the visual viewport', () => {
     // a 200 tall scroller with the field group 40 past the bottom of it.
     box.getBoundingClientRect = () => ({ top: 100, bottom: 300, height: 200 }) as DOMRect;
     group.getBoundingClientRect = () => ({ top: 280, bottom: 340, height: 60 }) as DOMRect;
+    Object.defineProperties(box, { clientHeight: { value: 200 }, scrollHeight: { value: 300 } });
     group.scrollIntoView = vi.fn();
 
     field.focus();
@@ -295,38 +276,7 @@ describe('tracking the visual viewport', () => {
     await report({ height: 762 });
 
     expect(variables().inset).toBe('0px');
-    expect(variables().chrome).toBe('0px');
     expect(reveal).not.toHaveBeenCalled();
-  });
-
-  it('does not apply a second offset as browser chrome changes', async () => {
-    const { trackViewport } = await import('./viewport');
-
-    stop = trackViewport();
-
-    await report({ height: 762 });
-
-    expect(variables().chrome).toBe('0px');
-
-    await report({ height: 760 });
-
-    expect(variables().chrome).toBe('0px');
-
-    await report({ height: 750 });
-
-    expect(variables().chrome).toBe('0px');
-  });
-
-  it('always takes the toolbar having gone entirely', async () => {
-    const { trackViewport } = await import('./viewport');
-
-    stop = trackViewport();
-
-    await report({ height: 810 });
-
-    // Two pixels on its own is noise, but two pixels back to nothing covered is
-    // the toolbar having finished retracting.
-    expect(variables().chrome).toBe('0px');
   });
 
   it('says on the document whether the keyboard is up', async () => {
@@ -377,6 +327,32 @@ describe('tracking the visual viewport', () => {
     await report({ height: 770 });
     expect(document.documentElement.dataset['keyboard']).toBe('closed');
     expect(variables().inset).toBe('0px');
+  });
+
+  it('clears stale coverage after blur and requires a fresh reading to reopen', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const { trackViewport } = await import('./viewport');
+      stop = trackViewport();
+      const editor = document.activeElement as HTMLElement;
+      await report({ height: 476 });
+      editor.blur();
+      await frame();
+      expect(variables().inset).toBe('336px');
+      await vi.advanceTimersByTimeAsync(700);
+      await frame();
+      expect(variables().inset).toBe('0px');
+
+      editor.focus();
+      await frame();
+      expect(variables().inset).toBe('0px');
+      await report({ height: 812 });
+      await report({ height: 476 });
+      expect(variables().inset).toBe('336px');
+    } finally {
+      stop();
+      vi.useRealTimers();
+    }
   });
 
   it('keeps keyboard detection stable when Safari pans above the keys', async () => {

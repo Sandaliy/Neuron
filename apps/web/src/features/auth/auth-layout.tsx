@@ -4,7 +4,7 @@ import { useTranslate } from '../../i18n/locale';
 
 import type { ReactNode } from 'react';
 
-/** Centre the signed-out content while leaving focus scrolling to the browser. */
+/** Centre the signed-out content in the visible viewport. */
 export function AuthLayout({
   title,
   subtitle,
@@ -25,9 +25,12 @@ export function AuthLayout({
   }, [focusTitle]);
 
   return (
-    <main className="neu-auth">
+    <main className="neu-auth" data-viewport-scroll="">
       <div aria-hidden="true" data-safe-area-cover="" />
-      <div className="neu-auth-frame mx-auto flex w-full max-w-[452px] flex-col gap-20 px-16">
+      <div
+        data-viewport-center=""
+        className="neu-auth-frame mx-auto flex w-full max-w-[452px] flex-col gap-20 px-16"
+      >
         <div className="flex items-center justify-center gap-12">
           <img
             src="/icon.svg"

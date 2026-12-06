@@ -214,17 +214,24 @@ test('security panel entrance has intermediate frames and keeps focus and action
   await expect(page.getByRole('dialog')).toHaveCSS('opacity', '1');
   await expect(page.getByRole('dialog')).toBeFocused();
   await page.getByLabel('Current password', { exact: true }).focus();
-  await page.evaluate(() => {
-    document.documentElement.style.setProperty('--visual-viewport-height', '476px');
-    document.documentElement.style.setProperty('--visual-viewport-top', '40px');
+  const clearance = await page.evaluate(() => {
+    Object.defineProperties(window.visualViewport!, {
+      height: { configurable: true, get: () => 476 },
+      offsetTop: { configurable: true, get: () => 40 },
+    });
+    window.visualViewport!.dispatchEvent(new Event('resize'));
+    return parseFloat(
+      getComputedStyle(document.documentElement).getPropertyValue('--keyboard-accessory'),
+    );
   });
+  await expect(page.locator('html')).toHaveAttribute('data-keyboard', 'open');
   const panel = await page.getByRole('dialog').boundingBox();
   const action = await page
     .getByRole('dialog')
     .getByRole('button', { name: 'Save', exact: true })
     .boundingBox();
   expect(panel!.y).toBeGreaterThanOrEqual(40);
-  expect(action!.y + action!.height).toBeLessThanOrEqual(516);
+  expect(action!.y + action!.height).toBeLessThanOrEqual(516 - clearance);
   await page.getByLabel('New password', { exact: true }).focus();
   await expect(page.getByLabel('New password', { exact: true })).toBeFocused();
   const exit = await page.getByRole('dialog').evaluate(async (panel) => {

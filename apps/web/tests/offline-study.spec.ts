@@ -284,7 +284,7 @@ test('Typing and device-local Listening use the familiar card and native submit 
   await setup(page);
   await page.getByLabel('Study mode').selectOption('production');
   await page.getByRole('button', { name: 'Study', exact: true }).click();
-  await page.getByRole('button', { name: 'Type your answer', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Type your answer', exact: true }).click();
   const input = page.getByRole('textbox');
   await input.fill('Wort 0');
   await input.press('Enter');
@@ -294,7 +294,7 @@ test('Typing and device-local Listening use the familiar card and native submit 
   await page.getByLabel('Study mode').selectOption('listening');
   await page.getByRole('button', { name: 'Study', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Play audio' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Type your answer', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Type your answer', exact: true }).click();
   await expect(page.getByRole('textbox')).toBeVisible();
 });
 

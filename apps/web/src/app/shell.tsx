@@ -125,7 +125,7 @@ export function Shell() {
         key={match?.pathname}
         data-shell-content=""
         data-arrival={arrival.kind}
-        className="relative z-10 mx-auto w-full max-w-[var(--shell-width)] grow px-20 pt-[calc(var(--safe-top)+12px)] pb-[calc(var(--safe-bottom)+var(--bar-height)+40px+var(--keyboard-inset))] transition-none sm:pt-[calc(var(--safe-top)+24px)]"
+        className="relative z-10 mx-auto w-full max-w-[var(--shell-width)] grow px-20 pt-[calc(var(--safe-top)+12px)] pb-[calc(var(--safe-bottom)+var(--bar-height)+40px+var(--keyboard-inset)+var(--keyboard-toolbar-inset))] transition-none sm:pt-[calc(var(--safe-top)+24px)]"
       >
         <Suspense
           fallback={

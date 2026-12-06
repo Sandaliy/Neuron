@@ -10,40 +10,9 @@ import { motionIsReduced } from '../preferences/motion';
 import type { ReactNode } from 'react';
 
 /**
- * A dialog, optionally one that cannot be escaped.
- *
- * A panel in the middle of the screen, at every width. It used to be a sheet
- * against the bottom edge on a phone, and that was wrong for the thing it had
- * to hold. A sheet grows from the bottom, so its heading is at the top of a
- * tall box and its content is at the foot of the screen; setting up the second
- * factor put the QR code, the setup key, the field for the code and the button
- * in that order below the fold, and every one of those needs the keyboard,
- * which takes another 336 pixels away. Centred, the same content is measured
- * against the middle of the screen and both edges give way at once.
- *
- * `[data-dialog-band]` is the part that makes that work with a keyboard up. It
- * is a full width band as tall as `--visual-viewport-height`, which is the part
- * of the page a person can actually see, kept up to date by
- * `src/lib/viewport.ts`. The dialog is centred inside it, so when the keyboard
- * takes the bottom 336 pixels the band becomes 476 tall and the dialog is
- * centred in what is left rather than in a viewport iOS never shrank.
- *
- * The dialog is three parts and not one scrolling block: a heading that stays,
- * a body that scrolls if it has to, and a footer that stays. Anything long
- * enough to need the scroll is a screen that should have been split into steps,
- * and the ones in this app now are.
- *
- * The scrim is flat colour and is never blurred, because that would be a second
- * blurred layer. The background stays stationary; the scrim and panel shadow establish depth.
- *
- * `dismissable` is the point of this component. The recovery codes screen shows
- * the only copy of the only way back into an account, and a stray tap on the
- * backdrop or a habitual press of escape would take it away for good, silently.
- * So that screen passes `false`, and then there is no close button, the
- * backdrop does nothing, and escape does nothing.
- *
- * Radix keeps the focus trap and the `aria-modal` wiring either way, so the
- * keyboard cannot wander out of the dialog into the page behind it.
+ * A modal centered in the measured editing band. Its body can scroll while
+ * the heading and action stay visible. Radix owns the focus trap and modal
+ * semantics, including recovery steps where dismissal is disabled.
  */
 export function Dialog({
   open,
@@ -104,10 +73,11 @@ export function Dialog({
           reaches the scrim and dismisses it exactly as a press on the scrim
           does.
         */}
-        <div data-dialog-band="" data-state={open ? 'open' : 'closed'}>
+        <div data-dialog-band="" data-viewport-scroll="" data-state={open ? 'open' : 'closed'}>
           <RadixDialog.Content
             ref={attachContent}
             data-g="panel"
+            data-viewport-center=""
             /*
              * The dialog takes the focus, not the first field in it.
              *

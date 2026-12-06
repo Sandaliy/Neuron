@@ -5,7 +5,11 @@ import { cssDuration } from '../lib/css-duration';
 import { BACKGROUND_EVENT } from '../lib/interactions';
 import { motionIsReduced } from '../preferences/motion';
 
-import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
+import type {
+  PointerEvent as ReactPointerEvent,
+  ReactNode,
+  TouchEvent as ReactTouchEvent,
+} from 'react';
 
 const REVEAL = 64;
 const SLOP = 8;
@@ -49,6 +53,7 @@ export function SwipeDelete({
 }) {
   const gesture = useRef<Gesture | null>(null);
   const suppress = useRef(false);
+  const touchMove = useRef<(event: TouchEvent) => void>(undefined);
   const root = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLDivElement>(null);
   const icon = useRef<HTMLSpanElement>(null);
@@ -86,6 +91,16 @@ export function SwipeDelete({
     [],
   );
 
+  useLayoutEffect(() => {
+    const row = root.current;
+    if (!row || disabled) return;
+    // Register before touchstart so Safari can ask the row to arbitrate
+    // scrolling on its first move. The listener exists only on live swipe rows.
+    const move = (event: TouchEvent) => touchMove.current?.(event);
+    row.addEventListener('touchmove', move, { passive: false });
+    return () => row.removeEventListener('touchmove', move);
+  }, [disabled]);
+
   async function remove(offset?: number) {
     const row = root.current;
     const foreground = surface.current;
@@ -120,31 +135,17 @@ export function SwipeDelete({
     paint(0);
   }
 
-  function handleDown(event: ReactPointerEvent<HTMLDivElement>) {
-    if (
-      disabled ||
-      committing.current ||
-      event.button !== 0 ||
-      (event.isTrusted && !event.isPrimary)
-    )
-      return;
+  function start(row: HTMLDivElement, target: EventTarget | null, x: number, y: number) {
+    if (disabled || committing.current || !surface.current) return;
     gesture.current?.events.abort();
-    gesture.current = null;
     suppress.current = false;
-    const foreground = surface.current;
-    if (!foreground) return;
-    const deleteTarget = (event.target as Element).closest<HTMLButtonElement>(
-      'button[data-direct-delete], button[data-swipe-action]',
-    );
-    const row = event.currentTarget;
-    const pointerId = event.pointerId;
-    const origin = offsetOf(foreground);
+
+    const origin = offsetOf(surface.current);
     const width = row.clientWidth;
-    const events = new AbortController();
     const g: Gesture = {
-      events,
-      x: event.clientX,
-      y: event.clientY,
+      events: new AbortController(),
+      x,
+      y,
       origin,
       offset: origin,
       width,
@@ -156,44 +157,46 @@ export function SwipeDelete({
     if (!open) onOpen(false);
 
     const stop = () => {
-      events.abort();
+      g.events.abort();
       gesture.current = null;
     };
     const cancel = () => {
       stop();
       paint(open ? -REVEAL : 0);
     };
-    const cancelPointer = (next: PointerEvent) => {
-      if (next.pointerId === pointerId) cancel();
-    };
-    const move = (next: PointerEvent) => {
-      if (next.pointerId !== pointerId) return;
-      const dx = next.clientX - g.x;
-      const dy = next.clientY - g.y;
+    const move = (clientX: number, clientY: number) => {
+      const dx = clientX - g.x;
+      const dy = clientY - g.y;
       if (!g.dragging) {
-        if (Math.abs(dy) > SLOP && Math.abs(dy) > Math.abs(dx)) return cancel();
-        if (Math.abs(dx) < SLOP || Math.abs(dx) < Math.abs(dy) * 1.3) return;
+        const horizontal = Math.abs(dx);
+        const vertical = Math.abs(dy);
+        if (vertical >= SLOP && (vertical >= horizontal || horizontal < vertical * 1.15))
+          return cancel();
+        if (horizontal < 6 || horizontal < vertical * 1.15) return;
+        if (dx > 0 && g.origin === 0) return cancel();
         g.dragging = true;
         suppress.current = true;
-        if (next.isTrusted && next.pointerType === 'mouse') row.setPointerCapture(pointerId);
       }
       g.offset = Math.max(-g.width, Math.min(0, g.origin + dx));
       paint(g.offset, true, -g.offset >= g.threshold);
     };
-    const up = (next: PointerEvent) => {
-      if (next.pointerId !== pointerId) return;
+    const up = (clientX: number, clientY: number, touch: boolean) => {
       stop();
       if (!g.dragging) {
         paint(open ? -REVEAL : 0);
+        const deleteTarget =
+          target instanceof Element
+            ? target.closest<HTMLButtonElement>(
+                'button[data-direct-delete], button[data-swipe-action]',
+              )
+            : null;
         // A browser may omit the synthesized click after a preceding swipe.
-        // A touch released within the same Delete target still counts as a tap.
         if (
-          next.isTrusted &&
-          next.pointerType === 'touch' &&
+          touch &&
           deleteTarget &&
           !deleteTarget.disabled &&
-          Math.hypot(next.clientX - g.x, next.clientY - g.y) < SLOP &&
-          deleteTarget.contains(document.elementFromPoint(next.clientX, next.clientY))
+          Math.hypot(clientX - g.x, clientY - g.y) < SLOP &&
+          deleteTarget.contains(document.elementFromPoint(clientX, clientY))
         ) {
           suppress.current = true;
           void remove(g.origin);
@@ -208,15 +211,93 @@ export function SwipeDelete({
       paint(reveal ? -REVEAL : 0);
       onOpen(reveal);
     };
-    // Keep the touch browser's original capture. The handlers still receive
-    // events when the moving surface leaves the original hit target.
-    const options = { capture: true, passive: true, signal: events.signal };
-    window.addEventListener('pointermove', move, options);
-    window.addEventListener('pointerup', up, options);
-    window.addEventListener('pointercancel', cancelPointer, options);
-    window.addEventListener('lostpointercapture', cancelPointer, options);
+
+    const options = { capture: true, passive: true, signal: g.events.signal };
     window.addEventListener('blur', cancel, options);
     window.addEventListener(BACKGROUND_EVENT, cancel, options);
+    return { g, cancel, move, up, options };
+  }
+
+  function handleTouchStart(event: ReactTouchEvent<HTMLDivElement>) {
+    if (!event.nativeEvent.isTrusted || event.touches.length !== 1) return;
+    const finger = event.changedTouches[0];
+    if (!finger) return;
+    const tracking = start(event.currentTarget, event.target, finger.clientX, finger.clientY);
+    if (!tracking) return;
+    const { g, move, up, cancel, options } = tracking;
+    const find = (touches: TouchList) =>
+      Array.from(touches).find((touch) => touch.identifier === finger.identifier);
+
+    touchMove.current = (next) => {
+      if (next.touches.length !== 1 || !next.cancelable) return cancel();
+      const current = find(next.changedTouches);
+      if (!current) return;
+      move(current.clientX, current.clientY);
+      // The direction is locked for the lifetime of this contact. Continuing
+      // to cancel native scrolling lets the finger drift without losing the row.
+      if (g.dragging) next.preventDefault();
+    };
+    g.events.signal.addEventListener('abort', () => (touchMove.current = undefined), {
+      once: true,
+    });
+    window.addEventListener(
+      'touchstart',
+      (next) => {
+        if (next.touches.length > 1) cancel();
+      },
+      options,
+    );
+    window.addEventListener(
+      'touchend',
+      (next) => {
+        const current = find(next.changedTouches);
+        if (current) up(current.clientX, current.clientY, true);
+      },
+      options,
+    );
+    window.addEventListener(
+      'touchcancel',
+      (next) => {
+        if (find(next.changedTouches)) cancel();
+      },
+      options,
+    );
+  }
+
+  function handleDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (
+      event.button !== 0 ||
+      (event.isTrusted && (!event.isPrimary || event.pointerType === 'touch'))
+    )
+      return;
+    const row = event.currentTarget;
+    const pointerId = event.pointerId;
+    const tracking = start(row, event.target, event.clientX, event.clientY);
+    if (!tracking) return;
+    const { g, move, up, cancel, options } = tracking;
+
+    window.addEventListener(
+      'pointermove',
+      (next) => {
+        if (next.pointerId !== pointerId) return;
+        const locked = g.dragging;
+        move(next.clientX, next.clientY);
+        if (!locked && g.dragging && next.isTrusted) row.setPointerCapture(pointerId);
+      },
+      options,
+    );
+    window.addEventListener(
+      'pointerup',
+      (next) => {
+        if (next.pointerId === pointerId) up(next.clientX, next.clientY, false);
+      },
+      options,
+    );
+    const cancelPointer = (next: PointerEvent) => {
+      if (next.pointerId === pointerId) cancel();
+    };
+    window.addEventListener('pointercancel', cancelPointer, options);
+    window.addEventListener('lostpointercapture', cancelPointer, options);
   }
 
   return (
@@ -224,8 +305,9 @@ export function SwipeDelete({
       ref={root}
       className="neu-swipe relative select-none overflow-hidden"
       inert={leaving}
-      style={{ touchAction: 'pan-y' }}
+      style={{ touchAction: 'pan-y pinch-zoom' }}
       onPointerDown={handleDown}
+      onTouchStart={handleTouchStart}
       onClickCapture={(event) => {
         const pointerClick =
           event.detail !== 0 ||
