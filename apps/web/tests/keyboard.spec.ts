@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { useFixtures, usePreferences } from './fixtures';
 
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 /**
  * What happens when the on-screen keyboard arrives.
@@ -60,6 +60,20 @@ async function settled(page: Page): Promise<void> {
 
     await new Promise((resolve) => requestAnimationFrame(resolve));
   });
+}
+
+async function scrollAuthAction(action: Locator, visibleBottom: number) {
+  // The browser fixtures supply geometry, so simulate the document scroll
+  // that a person can use after the software keyboard has taken space.
+  await action.evaluate((element, boundary) => {
+    window.scrollBy(0, Math.max(0, element.getBoundingClientRect().bottom - boundary + 8));
+  }, visibleBottom);
+  await expect
+    .poll(async () => {
+      const box = (await action.boundingBox())!;
+      return box.y + box.height;
+    })
+    .toBeLessThanOrEqual(visibleBottom);
 }
 
 async function raiseKeyboard(page: Page): Promise<void> {
@@ -175,12 +189,31 @@ test.describe('the keyboard', () => {
     const next = dialog.getByLabel('New password');
     const save = dialog.getByRole('button', { name: 'Save' });
     await current.click();
+    const openingAnimations = await dialog.evaluate(async (panel) => {
+      Object.defineProperties(window.visualViewport!, {
+        height: { configurable: true, value: 570 },
+        offsetTop: { configurable: true, value: 0 },
+      });
+      window.visualViewport!.dispatchEvent(new Event('resize'));
+      await new Promise(requestAnimationFrame);
+      return [panel, panel.parentElement!].flatMap((node) =>
+        node.getAnimations().map((animation) => animation.playState),
+      );
+    });
+    expect(openingAnimations).not.toContain('running');
     await reportViewport(page, 475, 45);
     const before = await dialog.boundingBox();
     await next.click();
     await expect(next).toBeFocused();
     await settled(page);
     expect(await dialog.boundingBox()).toEqual(before);
+    await reportViewport(page, 475, 80);
+    expect(await dialog.boundingBox()).toEqual({ ...before, y: before!.y + 35 });
+    await current.click();
+    await reportViewport(page, 475, 45);
+    expect(await dialog.boundingBox()).toEqual(before);
+    await next.click();
+    await expect(next).toBeFocused();
     const access = await accessoryClearance(page);
     await page.screenshot({
       path: info.outputPath('password-dialog-keyboard-layout.png'),
@@ -294,7 +327,7 @@ test.describe('the keyboard', () => {
     await raiseKeyboard(page);
 
     const submit = page.getByRole('button', { name: 'Create account' });
-    await submit.scrollIntoViewIfNeeded();
+    await scrollAuthAction(submit, 812 - KEYBOARD_PX - (await accessoryClearance(page)));
     const box = await submit.boundingBox();
 
     expect(box).not.toBeNull();
@@ -313,16 +346,20 @@ test.describe('the keyboard', () => {
     const before = await form.boundingBox();
     expect(before).not.toBeNull();
 
-    await raiseKeyboard(page);
+    const password = page.getByLabel('Password', { exact: true });
+    await password.focus();
+    await reportViewport(page, 812 - KEYBOARD_PX);
+    expect(await form.boundingBox()).toEqual(before);
     const submit = page.getByRole('button', { name: 'Sign in' });
-    await submit.scrollIntoViewIfNeeded();
+    await scrollAuthAction(submit, 812 - KEYBOARD_PX - (await accessoryClearance(page)));
     const box = await submit.boundingBox();
 
     expect(box).not.toBeNull();
     expect(box!.y).toBeGreaterThan(0);
     expect(box!.y + box!.height).toBeLessThanOrEqual(812 - KEYBOARD_PX);
-    await lowerKeyboard(page);
-    expect(await form.boundingBox()).toEqual(before);
+    await password.blur();
+    await reportViewport(page, 812);
+    await expect.poll(() => form.boundingBox()).toEqual(before);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 
@@ -350,7 +387,7 @@ test.describe('the keyboard', () => {
     await expect(code).toBeFocused();
     await reportViewport(page, 455, 16);
     const submit = page.getByRole('button', { name: 'Continue' });
-    await submit.scrollIntoViewIfNeeded();
+    await scrollAuthAction(submit, 471 - (await accessoryClearance(page)));
     const action = (await submit.boundingBox())!;
     expect(action.y + action.height).toBeLessThanOrEqual(471 - (await accessoryClearance(page)));
   });

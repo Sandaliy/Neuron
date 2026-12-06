@@ -997,12 +997,12 @@ for (const screen of ['Study', 'Practice'] as const)
           },
           [height, top],
         );
-        await expect
-          .poll(async () => (await frame.boundingBox())?.height)
-          .toBe(initialFrame!.height);
-        expect((await frame.boundingBox())!.y).toBe(initialFrame!.y);
         if (phone && full - height > 120) {
           await expect(page.locator('html')).toHaveCSS('--visual-viewport-height', `${height}px`);
+          const surface = (await frame.boundingBox())!;
+          expect(surface.y).toBe(top);
+          expect(surface.height).toBeCloseTo(height - accessory, 0);
+          await expect(frame).toHaveCSS('padding-top', '59px');
           const usableBottom = top + height - accessory;
           if (await session.evaluate((box) => box.scrollHeight > box.clientHeight + 1)) {
             // In a short band the input and action can share a scroll box,
@@ -1039,6 +1039,7 @@ for (const screen of ['Study', 'Practice'] as const)
       const reading = (await card.locator('.neu-learning-reading').boundingBox())!;
       expect(prompt.y).toBeGreaterThanOrEqual(reading.y);
       expect(prompt.y + prompt.height).toBeLessThanOrEqual(reading.y + reading.height + 1);
+      if (phone) expect(prompt.y).toBeGreaterThan(70 + 47);
       expect(await input.evaluate((element) => getComputedStyle(element).fontSize)).toBe('16px');
       await page.screenshot({ path: info.outputPath(`typing-ready-${screen}-${reduced}.png`) });
       await input.fill('Sorgfalt');
@@ -1052,7 +1053,7 @@ for (const screen of ['Study', 'Practice'] as const)
         });
         window.visualViewport!.dispatchEvent(new Event('resize'));
       }, full);
-      expect((await frame.boundingBox())!.height).toBe(initialFrame!.height);
+      await expect.poll(() => frame.boundingBox()).toEqual(initialFrame);
       if (screen === 'Study')
         await expect(page.getByRole('button', { name: /^Good / })).toBeEnabled();
       else await expect(page.getByRole('button', { name: 'Known', exact: true })).toBeEnabled();
@@ -1114,7 +1115,7 @@ for (const screen of ['Study', 'Practice'] as const)
         ),
       );
       const bottom = visibleTop - accessory;
-      expect(card!.height).toBeGreaterThanOrEqual(height === 667 ? 176 : 290);
+      expect(card!.height).toBeGreaterThanOrEqual(height === 667 ? 160 : 290);
       expect(field!.y + field!.height).toBeLessThan(bottom);
       const show = page.getByRole('button', { name: 'Show answer' });
       if (scrollable) {

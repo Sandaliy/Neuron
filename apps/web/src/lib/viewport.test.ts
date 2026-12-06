@@ -200,8 +200,12 @@ describe('tracking the visual viewport', () => {
     field.focus();
     stop = trackViewport();
 
+    await report({ height: 490 });
+    visual.height = 476;
+    await frame();
+    expect(box.scrollTop).toBe(0);
     await report({ height: 476 });
-
+    await frame();
     expect(box.scrollTop).toBe(40);
     expect(group.scrollIntoView).not.toHaveBeenCalled();
   });
