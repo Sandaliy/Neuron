@@ -4,7 +4,7 @@ import { useTranslate } from '../../i18n/locale';
 
 import type { ReactNode } from 'react';
 
-/** Centre the signed-out content while leaving focus scrolling to the browser. */
+/** Keep the signed-out form in document flow as the keyboard changes size. */
 export function AuthLayout({
   title,
   subtitle,

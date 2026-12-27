@@ -333,31 +333,34 @@ describe('tracking the visual viewport', () => {
     expect(variables().inset).toBe('0px');
   });
 
-  it('clears stale coverage after blur and requires a fresh reading to reopen', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    try {
-      const { trackViewport } = await import('./viewport');
-      stop = trackViewport();
-      const editor = document.activeElement as HTMLElement;
-      await report({ height: 476 });
-      editor.blur();
-      await frame();
-      expect(variables().inset).toBe('336px');
-      await vi.advanceTimersByTimeAsync(700);
-      await frame();
-      expect(variables().inset).toBe('0px');
+  it.each([true, false])(
+    'requires a fresh resize after stale blur (full height reported: %s)',
+    async (fullHeight) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const { trackViewport } = await import('./viewport');
+        stop = trackViewport();
+        const editor = document.activeElement as HTMLElement;
+        await report({ height: 476 });
+        editor.blur();
+        await frame();
+        expect(variables().inset).toBe('336px');
+        await vi.advanceTimersByTimeAsync(700);
+        await frame();
+        expect(variables().inset).toBe('0px');
 
-      editor.focus();
-      await frame();
-      expect(variables().inset).toBe('0px');
-      await report({ height: 812 });
-      await report({ height: 476 });
-      expect(variables().inset).toBe('336px');
-    } finally {
-      stop();
-      vi.useRealTimers();
-    }
-  });
+        editor.focus();
+        await frame();
+        expect(variables().inset).toBe('0px');
+        if (fullHeight) await report({ height: 812 });
+        await report({ height: 476 });
+        expect(variables().inset).toBe('336px');
+      } finally {
+        stop();
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it('keeps keyboard detection stable when Safari pans above the keys', async () => {
     const { trackViewport } = await import('./viewport');
@@ -365,6 +368,15 @@ describe('tracking the visual viewport', () => {
     await report({ height: 476, offsetTop: 250 });
     expect(document.documentElement.dataset['keyboard']).toBe('open');
     expect(variables().inset).toBe('86px');
+  });
+
+  it('ignores a zero-height sample and bounds overscroll by the layout viewport', async () => {
+    const { trackViewport } = await import('./viewport');
+    stop = trackViewport();
+    await report({ height: 476, offsetTop: 400 });
+    expect(document.documentElement.style.getPropertyValue('--visual-viewport-top')).toBe('336px');
+    await report({ height: 0 });
+    expect(variables()).toEqual({ height: '476px', inset: '0px' });
   });
 
   it('does not mistake pinch zoom or unfocused viewport changes for a keyboard', async () => {

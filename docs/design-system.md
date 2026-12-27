@@ -331,9 +331,9 @@ near the 60 Hz display cap are not evidence of a general production speedup.
 ## Motion rules
 
 Entrances and exits animate transform and opacity. Inline disclosures also interpolate height.
-During keyboard movement the dialog and typing frames follow the measured visible area. A typing
-frame can ease into the space freed after dismissal. Keep the backdrop blur stationary during these
-layout changes.
+On iOS, the dialog band and typing frame ease changes in available height over `--dur-2`.
+The typing frame expands over `--dur-learning` on dismissal. Apply the visual viewport's top
+offset directly so the frame stays aligned during a pan. Keep the backdrop blur stationary.
 The bounded 160px Practice completion ring is the sole paint exception: its SVG stroke-dashoffset
 and numeric percentage advance together over `--dur-completion` (720 ms, the one duration outside
 the four), on `--ease-inout`, after the panel's own `--dur-2` entrance, without delaying controls.
@@ -422,19 +422,23 @@ The shared viewport tracker samples once per frame. A focused editable field can
 session when the visual viewport loses enough height at normal scale. Measured coverage continues
 through focus handoffs and blur until the viewport returns. If the browser leaves a stale reading
 after blur, a fallback clears it once the reading stops changing. Focus and browser chrome alone
-leave the keyboard layout idle.
+leave the keyboard layout idle. On iOS, sample through the end of the focus transition to catch
+a late pan. Wait for a larger height to settle before expanding into space that may disappear
+again when the keyboard switches fields.
 
 | Variable                   | Reading                                                         |
 | -------------------------- | --------------------------------------------------------------- |
 | `--visual-viewport-height` | Measured height of the visible viewport                         |
 | `--visual-viewport-top`    | Layout-relative top edge while the software keyboard is visible |
 | `--keyboard-inset`         | Covered bottom edge after accounting for viewport panning       |
+| `--keyboard-space`         | Extra document scroll range, independent of viewport panning    |
 | `--keyboard-accessory`     | Clearance for the iOS floating form toolbar                     |
 | `--editor-height`          | Height available to the editing surface after toolbar clearance |
 
-Signed-out forms stay in document flow, with extra scroll room below the form during keyboard
-coverage. Native focus scrolling handles these forms. Sign-in hands focus to the two-factor heading.
-The code input opens the keypad when activated.
+Signed-out and full-page forms stay in document flow. Give native focus scrolling the first
+chance to reveal the field. If the control is still clipped, scroll only the remaining distance
+above the toolbar or below the safe area. Leave tall text areas to native caret scrolling.
+Sign-in hands focus to the two-factor heading. The code input opens the keypad when activated.
 
 Dialogs center in the measured band and keep the top safe area as the viewport pans. A dialog
 normally keeps its heading and footer in place and scrolls its body. An exceptionally short band
@@ -442,8 +446,10 @@ scrolls the whole panel so every control is reachable. Compose dialog forms with
 `DialogBody` and `DialogFooter`. At 375 by 812, fixed-form dialogs fit in English with the keyboard
 closed, as checked by `tests/dialogs.spec.ts`.
 
-The tracker gives native focus scrolling a frame to finish. It then adjusts only a local editing
-scroll box if the focused field is still clipped and its viewport height remains current.
+On iOS, tapping a field in a dialog or typing session focuses it in place. Check its local
+scroll box again at the end of the height transition. Opening a dialog leaves the background
+document's scroll range alone. Password strength and confirmation feedback reserve space so
+typing the first character keeps the surrounding fields in place.
 
 The tab bar leaves while the keyboard is visible. Its native fixed positioning follows browser
 chrome, and its offset is `max(safe-area-inset-bottom - 12px, 8px)`.
@@ -775,8 +781,10 @@ encounters cancel their animations and reduced motion goes directly to the final
 
 The real answer field and Check action stay in the same place in the card through focus and blur.
 On touch viewports the session frame follows the measured top and height together. The card fills
-the remaining space after the header, actions, toolbar clearance and safe areas. The session can
-scroll when the card and actions genuinely need more room. Show Answer reveals the answer
+the remaining space after the header, actions, toolbar clearance and safe areas. The home
+indicator clearance belongs to the closed frame height. On short screens the question can
+use a smaller type size and scroll from its first line. Scroll the header away first to keep
+the question, input and Show Answer together. Show Answer reveals the answer
 directly, while Check, Return and explicit newline insertion evaluate the draft locally. Empty or
 composing Return leaves the question open. Feedback and ratings remain available without transport.
 

@@ -4,7 +4,7 @@ Where the project stands now, short enough to read at the start of every session
 and in the domain documents; this file says what is true today and what is next. Rewrite a section when
 it stops being true instead of appending to it.
 
-Last updated: 2026-12-01 (learning experience, PR #110).
+Last updated: 2026-12-27 (iPhone keyboard acceptance).
 
 ## Release
 
@@ -126,6 +126,10 @@ installed-iPhone acceptance.
 
 ## Next
 
+Keyboard work through #117 is on `main`. The owner still sees jumps in Change password and
+clipped prompts in Study. Native keyboard acceptance remains open. Check the scenarios below
+in both Safari and the Home Screen app before signing off on the interaction.
+
 Merged and deployed on 2026-11-10: #98 (the tab pill moves on the press, tab screens preload, and an
 iPhone edge-swipe Back no longer plays the app's own slide over Safari's; the swipe still needs a real
 iPhone) and #100 (one page header, one Library search with four entries, a Deck options menu, and Note
@@ -186,6 +190,14 @@ dropping checks; see "The five-minute CI budget" in `apps/web/tests/README.md`.
 
 ## Acceptance on the iPhone
 
+- Open Change password twice. Switch fields by tap and by the keyboard arrows. Type until the
+  strength message changes, toggle visibility, then dismiss with Done. Check for a single
+  height change and a stable background. Repeat with New deck, registration and two-factor setup.
+- In Study and Practice, type on a two-line question with suggestions on and off. Check the
+  prompt, input and actions above the toolbar. Dismiss, reopen, drag off Check and submit with
+  Return. Verify the draft survives until submission, then try Undo and the next card.
+- Try a low Note field, Import text area and Library search. Check that the field clears the
+  toolbar and that manual scrolling and text selection still work.
 - Import a list of a few hundred words, sweep part of it in triage, mark some Unsure. The Deck screen
   shows Wave 1 with Unsure first, and Today's row says `wave 1: N new`. Study starts the Unsure words
   first; the number of new words matches what Today promised.
