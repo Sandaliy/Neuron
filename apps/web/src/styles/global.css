@@ -231,6 +231,7 @@
     --bar-inset: max(calc(var(--safe-bottom) - 12px), 8px);
 
     --keyboard-inset: 0px;
+    --keyboard-space: 0px;
     --keyboard-accessory: 0px;
     --visual-viewport-height: 100dvh;
     --visual-viewport-top: 0px;
@@ -250,8 +251,16 @@
 
   html[data-keyboard='open'] {
     --keyboard-toolbar-inset: var(--keyboard-accessory);
+    /* A pan changes the visible origin, never the document's scroll range. */
+    --keyboard-space: calc(
+      var(--keyboard-inset) + var(--visual-viewport-top) + var(--keyboard-toolbar-inset)
+    );
     --editor-height: calc(var(--visual-viewport-height) - var(--keyboard-toolbar-inset));
     --editor-safe-bottom: 0px;
+  }
+
+  body:has([data-dialog-band]) {
+    --keyboard-space: 0px;
   }
 
   body {
@@ -862,7 +871,7 @@
     position: fixed;
     top: var(--visual-viewport-top);
     inset-inline: 0;
-    height: var(--editor-height);
+    height: calc(var(--editor-height) - var(--editor-safe-bottom));
     display: flex;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -871,25 +880,23 @@
     container-type: size;
     padding: var(--u-4);
     padding-top: calc(var(--safe-top) + var(--u-4));
-    padding-bottom: calc(var(--editor-safe-bottom) + var(--u-4));
+  }
+
+  /* Offset is a coordinate correction, never part of the animation. */
+  [data-keyboard-platform='ios'] [data-dialog-band][data-state='open'] {
+    transition: height var(--dur-2) var(--ease-inout);
   }
 
   [data-dialog-band] > * {
     margin: auto;
   }
 
-  /* At very short heights the heading and footer would consume the body.
-     Scroll the whole panel in the band so every control stays reachable. */
-  @container (height < 190px) {
-    [data-dialog-band] > .neu-dialog {
-      max-height: none;
-    }
-  }
-
   /* Radix Presence sees the portal's direct child. Keep the band around
      for the panel's exit and release its hit area immediately. */
   [data-dialog-band][data-state='closed'] {
     animation: neu-dialog-band-out var(--dur-3) linear forwards;
+    /* Finish fading at the current height when closing also dismisses the keys. */
+    transition: height 0s var(--dur-3);
     pointer-events: none;
   }
 
@@ -913,6 +920,28 @@
 
   [data-dialog-body] > * {
     flex-shrink: 0;
+  }
+
+  /* Reserve the strength track and two lines of advice before the first
+     character. Neither the panel nor the next field should move on input. */
+  [data-strength-space] {
+    display: none;
+  }
+  :is([data-keyboard='open'], [data-keyboard-platform='ios']) [data-strength-space] {
+    display: block;
+    height: var(--u-1);
+  }
+  :is([data-keyboard='open'], [data-keyboard-platform='ios'])
+    [data-field]:has([data-password-strength])
+    > p {
+    min-height: 2lh;
+  }
+  /* Registration adds a match message on the first character. */
+  :is([data-keyboard='open'], [data-keyboard-platform='ios'])
+    .neu-auth
+    [data-field]:has([autocomplete='new-password']):not(:has(p))::after {
+    content: '';
+    height: calc(var(--t-2) * var(--lh-snug));
   }
 
   /* Fixed navigation follows browser chrome natively. Its hit area leaves
@@ -1438,8 +1467,24 @@
   animation: neu-reveal var(--dur-learning) var(--ease-enter) backwards;
 }
 
+/* These size rules override the panel and field spacing utilities. */
+@container (height < 440px) {
+  [data-dialog-band] > .neu-dialog {
+    padding-block: clamp(var(--u-3), 10cqh - 24px, var(--u-5));
+  }
+  [data-dialog-band] [data-dialog-body] [data-field] {
+    gap: clamp(var(--u-1), 5cqh - 14px, var(--u-2));
+  }
+}
+/* When the heading and action leave too little room to edit, scroll
+   the whole panel instead of collapsing the body between them. */
+@container (height < 230px) {
+  [data-dialog-band] > .neu-dialog {
+    max-height: none;
+  }
+}
 .neu-auth {
-  padding-bottom: calc(var(--keyboard-inset) + var(--keyboard-toolbar-inset));
+  padding-bottom: var(--keyboard-space);
 }
 .neu-auth-frame {
   min-height: 100svh;
@@ -1482,25 +1527,32 @@
   gap: var(--learning-space);
 }
 @media (max-width: 639px), (pointer: coarse) {
+  [data-shell-content]:has([data-typing-session]) {
+    /* Keep a single moving edge. The home indicator clearance is part of
+       the closed height, so it cannot snap back before the card expands. */
+    --typing-gap: calc(var(--u-2) + 1px);
+    height: calc(100svh - var(--safe-bottom) - var(--u-5) + var(--typing-gap));
+    padding-bottom: var(--typing-gap);
+  }
   [data-keyboard='open'] [data-shell-content]:has([data-typing-session]) {
     top: var(--visual-viewport-top);
     height: var(--editor-height);
-    /* Leave a pixel for fractional scroll positions at the toolbar edge. */
-    padding-bottom: calc(var(--u-2) + 1px);
   }
 
-  /* Only release into free space. While the keyboard supplies samples the
-     shell follows those samples without retargeting a CSS transition. */
+  [data-keyboard-platform='ios'] [data-shell-content]:has([data-typing-session]) {
+    transition: height var(--dur-2) var(--ease-inout);
+  }
   [data-keyboard='closed'] [data-shell-content]:has([data-typing-session]) {
     transition: height var(--dur-learning) var(--ease-inout);
   }
 
   .neu-session[data-typing-session] {
+    container: session / size;
     overflow-y: auto;
     overflow-anchor: none;
     overscroll-behavior: contain;
     scroll-padding-block: var(--u-2);
-    --learning-space: clamp(8px, 1svh, 12px);
+    --learning-space: var(--u-2);
   }
 }
 .neu-session .neu-practice-progress {
@@ -1526,15 +1578,39 @@
   padding-block: var(--learning-space);
 }
 @media (max-width: 639px), (pointer: coarse) {
-  [data-keyboard='open'] .neu-session[data-typing-session] {
-    --learning-space: 8px;
-  }
-  [data-keyboard='open'] .neu-session[data-typing-session] .neu-learning-card {
+  .neu-session[data-typing-session] .neu-learning-card {
     min-height: 160px;
-    padding: var(--u-3);
+    padding: clamp(var(--u-2), 5cqh - 4px, var(--u-3)) var(--u-3);
+    gap: clamp(var(--u-1), 5cqh - 8px, var(--u-2));
   }
-  [data-keyboard='open'] .neu-session[data-typing-session] .neu-learning-reading {
-    padding-block: var(--u-1);
+  /* At 208px the entire card, a four-pixel gap and a 44px action still fit.
+     Give the action its normal padding as soon as the frame has room. */
+  @container session (height < 300px) {
+    .neu-learning-card:has([data-typed-answer]) + .neu-learning-actions {
+      margin-top: clamp(-4px, 10cqh - 25px, 0px);
+    }
+    .neu-learning-card:has([data-typed-answer]) + button {
+      padding-block: clamp(var(--u-2), 10cqh - 13px, var(--u-3));
+    }
+    .neu-learning-card:has([data-typed-answer]) + .neu-learning-actions > button {
+      min-height: 44px;
+      padding-block: clamp(var(--u-2), 10cqh - 13px, var(--u-4));
+    }
+  }
+  .neu-learning-card:has([data-typed-answer]) .neu-learning-reading {
+    container: typing / size;
+    padding-block: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .neu-learning-card:has([data-typed-answer]) .neu-learning-reading > div {
+    margin-block: auto;
+    flex-shrink: 0;
+  }
+  @container typing (height < 96px) {
+    .neu-learning-reading .neu-learning-prompt[data-length='short'] {
+      font-size: clamp(22px, 37cqh, 36px);
+    }
   }
 }
 .neu-learning-prompt,

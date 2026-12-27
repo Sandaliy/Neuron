@@ -101,6 +101,8 @@ export function PasswordField({
             value={STRENGTH_FILL[strength] ?? 0}
             tone={strength === 'short' ? 'error' : 'accent'}
           />
+        ) : checkStrength ? (
+          <div aria-hidden="true" data-strength-space="" />
         ) : undefined
       }
     >
@@ -109,6 +111,7 @@ export function PasswordField({
           <Input
             {...props}
             type={visible ? 'text' : 'password'}
+            data-password-strength={checkStrength || undefined}
             value={value}
             autoComplete={autoComplete}
             autoFocus={autoFocus}
@@ -120,6 +123,11 @@ export function PasswordField({
 
           <button
             type="button"
+            onPointerDown={(event) => {
+              // Keep an active editor and its keyboard during a visibility toggle.
+              if (event.currentTarget.parentElement?.querySelector('input:focus'))
+                event.preventDefault();
+            }}
             onClick={() => setVisible((current) => !current)}
             // The label is the action, not the state, so a screen reader hears
             // what pressing it will do.

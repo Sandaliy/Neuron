@@ -84,6 +84,89 @@ const plan = (card: typeof base) => ({
   },
 });
 
+test('Study keeps a two-line prompt readable through repeated keyboard transitions', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await usePreferences(page, { locale: 'en', theme: 'dark' });
+  const prompt = { ...note, fields: { ...note.fields, translation: 'care and attention' } };
+  await useFixtures(page, { decks: [deck], notes: [prompt] });
+  await page.route('**/api/study/session', (route) =>
+    route.fulfill({ json: { ...plan(base), notes: [prompt] } }),
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Study', exact: true }).click();
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty('--safe-top', '47px');
+    document.documentElement.style.setProperty('--safe-bottom', '34px');
+  });
+  const input = page.getByLabel('Type your answer', { exact: true });
+  const card = page.locator('.neu-learning-card');
+  await expect(input).toBeVisible();
+  await waitForFrame(page.locator('[data-shell-content]'));
+  const initial = await card.boundingBox();
+  for (const top of [0, 130]) {
+    await input.focus();
+    const opening = await card.evaluate(async (element, offset) => {
+      const viewport = window.visualViewport!;
+      Object.defineProperties(viewport, {
+        height: { configurable: true, value: 405 },
+        offsetTop: { configurable: true, value: offset },
+      });
+      viewport.dispatchEvent(new Event('resize'));
+      const start = performance.now();
+      const heights = [];
+      do {
+        await new Promise(requestAnimationFrame);
+        heights.push(element.getBoundingClientRect().height);
+      } while (performance.now() - start < 420);
+      return heights;
+    }, top);
+    const reading = (await card.locator('.neu-learning-reading').boundingBox())!;
+    const word = (await card.locator('.neu-learning-prompt').boundingBox())!;
+    expect(word.y).toBeGreaterThanOrEqual(Math.max(reading.y, top + 47) - 1);
+    expect(word.y + word.height).toBeLessThanOrEqual(reading.y + reading.height + 1);
+    const action = (await page.getByRole('button', { name: 'Show answer' }).boundingBox())!;
+    const clearance = await page.evaluate(() =>
+      parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue('--keyboard-accessory'),
+      ),
+    );
+    expect(action.y + action.height).toBeLessThanOrEqual(top + 405 - clearance - 8);
+    if ((await page.locator('html').getAttribute('data-keyboard-platform')) === 'ios') {
+      expect(new Set(opening).size).toBeGreaterThan(2);
+    }
+    for (let i = 1; i < opening.length; i++)
+      expect(opening[i]).toBeLessThanOrEqual(opening[i - 1]! + 1);
+    await input.fill('Sorg');
+    await input.blur();
+    const closing = await card.evaluate(async (element) => {
+      const heights = [element.getBoundingClientRect().height];
+      Object.defineProperties(visualViewport!, {
+        height: { configurable: true, value: 812 },
+        offsetTop: { configurable: true, value: 0 },
+      });
+      visualViewport!.dispatchEvent(new Event('resize'));
+      const start = performance.now();
+      do {
+        await new Promise(requestAnimationFrame);
+        heights.push(element.getBoundingClientRect().height);
+      } while (performance.now() - start < 550);
+      return heights;
+    });
+    for (let i = 1; i < closing.length; i++)
+      expect(closing[i]).toBeGreaterThanOrEqual(closing[i - 1]! - 1);
+    expect(await card.boundingBox()).toEqual(initial);
+    await expect(input).toHaveValue('Sorg');
+  }
+});
+
+async function waitForFrame(frame: Locator) {
+  await frame.evaluate(async (element) => {
+    await Promise.all(element.getAnimations().map((animation) => animation.finished));
+  });
+}
+
 test('Study keeps the card stable on a held check and retains the draft after dismissal', async ({
   page,
   browserName,
@@ -999,6 +1082,7 @@ for (const screen of ['Study', 'Practice'] as const)
         );
         if (phone && full - height > 120) {
           await expect(page.locator('html')).toHaveCSS('--visual-viewport-height', `${height}px`);
+          await waitForFrame(frame);
           const surface = (await frame.boundingBox())!;
           expect(surface.y).toBe(top);
           expect(surface.height).toBeCloseTo(height - accessory, 0);
@@ -1031,6 +1115,8 @@ for (const screen of ['Study', 'Practice'] as const)
         .boundingBox();
       if (phone) {
         const usableBottom = full - 340 + 70 - accessory;
+        const area = (await session.boundingBox())!;
+        expect((await card.boundingBox())!.y).toBeGreaterThanOrEqual(area.y - 1);
         expect(field!.y + field!.height).toBeLessThanOrEqual(usableBottom - 8);
         expect(usableBottom - (action!.y + action!.height)).toBeGreaterThanOrEqual(8);
         expect(usableBottom - (action!.y + action!.height)).toBeLessThan(90);
@@ -1041,7 +1127,10 @@ for (const screen of ['Study', 'Practice'] as const)
       expect(prompt.y + prompt.height).toBeLessThanOrEqual(reading.y + reading.height + 1);
       if (phone) expect(prompt.y).toBeGreaterThan(70 + 47);
       expect(await input.evaluate((element) => getComputedStyle(element).fontSize)).toBe('16px');
-      await page.screenshot({ path: info.outputPath(`typing-ready-${screen}-${reduced}.png`) });
+      await page.screenshot({
+        path: info.outputPath(`typing-ready-${screen}-${reduced}.png`),
+        scale: 'css',
+      });
       await input.fill('Sorgfalt');
       await input.press('Enter');
       await expect(page.locator('.neu-spelling')).toBeVisible();
@@ -1102,6 +1191,7 @@ for (const screen of ['Study', 'Practice'] as const)
         window.visualViewport!.dispatchEvent(new Event('resize'));
       }, visibleTop);
       await expect(page.locator('html')).toHaveAttribute('data-keyboard', 'open');
+      await waitForFrame(page.locator('[data-shell-content]'));
       const session = page.locator('.neu-session');
       const scrollable = await session.evaluate(async (element) => {
         await Promise.all(element.getAnimations().map((animation) => animation.finished));

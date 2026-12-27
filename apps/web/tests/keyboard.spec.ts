@@ -197,10 +197,22 @@ test.describe('the keyboard', () => {
       window.visualViewport!.dispatchEvent(new Event('resize'));
       await new Promise(requestAnimationFrame);
       return [panel, panel.parentElement!].flatMap((node) =>
-        node.getAnimations().map((animation) => animation.playState),
+        node
+          .getAnimations()
+          .filter((animation) => animation.playState === 'running')
+          .map((animation) =>
+            node === panel.parentElement && animation instanceof CSSTransition
+              ? animation.transitionProperty
+              : 'unexpected',
+          ),
       );
     });
-    expect(openingAnimations).not.toContain('running');
+    // The band may interpolate its height. Never animate the panel or pan offset.
+    expect(openingAnimations).toEqual(
+      (await page.locator('html').getAttribute('data-keyboard-platform')) === 'ios'
+        ? ['height']
+        : [],
+    );
     await reportViewport(page, 475, 45);
     const before = await dialog.boundingBox();
     await next.click();
@@ -224,6 +236,86 @@ test.describe('the keyboard', () => {
     const action = (await save.boundingBox())!;
     expect(action.y).toBeGreaterThanOrEqual(39);
     expect(action.y + action.height).toBeLessThanOrEqual(244 - access);
+  });
+
+  test('password entry stays anchored through validation and a keyboard handoff', async ({
+    page,
+  }) => {
+    await usePreferences(page, { theme: 'dark', locale: 'en' });
+    await useFixtures(page);
+    await page.goto('/settings');
+    await page.getByRole('button', { name: 'Change your password' }).click();
+    const dialog = page.getByRole('dialog');
+    const current = dialog.getByLabel('Current password');
+    const next = dialog.getByLabel('New password');
+    const ios = (await page.locator('html').getAttribute('data-keyboard-platform')) === 'ios';
+    if (ios) await current.tap();
+    else await current.click();
+    await expect(current).toBeFocused();
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty('--safe-top', '47px');
+    });
+    await reportViewport(page, 475, 45);
+    const initial = (await current.boundingBox())!.y;
+    await next.fill('a long fixture password');
+    await settled(page);
+    expect((await current.boundingBox())!.y).toBeCloseTo(initial, 0);
+    await dialog.getByRole('button', { name: 'Show the password' }).last().click();
+    await expect(dialog.getByRole('textbox', { name: 'New password' })).toBeFocused();
+    if (ios) {
+      const positions = await current.evaluate(async (field) => {
+        const viewport = window.visualViewport!;
+        const positions = [];
+        const before = field.getBoundingClientRect().top;
+        (field as HTMLInputElement).focus();
+        for (const [height, top] of [
+          [812, 0],
+          [512, 45],
+          [475, 45],
+        ]) {
+          Object.defineProperties(viewport, {
+            height: { configurable: true, value: height },
+            offsetTop: { configurable: true, value: top },
+          });
+          viewport.dispatchEvent(new Event('resize'));
+          await new Promise(requestAnimationFrame);
+          positions.push(field.getBoundingClientRect().top - before);
+        }
+        return positions;
+      });
+      expect(positions).toEqual([0, 0, 0]);
+      // The final pan can become readable after the last resize event.
+      await page.evaluate(() => {
+        Object.defineProperty(visualViewport!, 'offsetTop', { configurable: true, value: 92 });
+      });
+      await expect.poll(async () => (await current.boundingBox())!.y).toBeCloseTo(initial + 47, 0);
+    }
+  });
+
+  test('registration reveals the active field above the toolbar without manual scrolling', async ({
+    page,
+  }) => {
+    await usePreferences(page, { theme: 'dark', locale: 'en' });
+    await useFixtures(page, { signedIn: false });
+    await page.goto('/sign-up');
+    await settled(page);
+    const confirm = page.getByLabel('Type the password again');
+    await confirm.focus();
+    await reportViewport(page, 380, 15);
+    const bottom = 395 - (await accessoryClearance(page));
+    await expect
+      .poll(async () => {
+        const field = (await confirm.boundingBox())!;
+        return field.y + field.height;
+      })
+      .toBeLessThanOrEqual(bottom - 8);
+    const anchor = (await confirm.boundingBox())!.y;
+    await confirm.fill('sample');
+    expect((await confirm.boundingBox())!.y).toBeCloseTo(anchor, 0);
+    await page.getByLabel('Email', { exact: true }).focus();
+    await expect
+      .poll(async () => (await page.getByLabel('Email', { exact: true }).boundingBox())!.y)
+      .toBeGreaterThanOrEqual(15);
   });
 
   /**
@@ -349,7 +441,17 @@ test.describe('the keyboard', () => {
     const password = page.getByLabel('Password', { exact: true });
     await password.focus();
     await reportViewport(page, 812 - KEYBOARD_PX);
-    expect(await form.boundingBox()).toEqual(before);
+    const visible = 812 - KEYBOARD_PX - (await accessoryClearance(page));
+    await expect
+      .poll(async () => {
+        const field = (await password.boundingBox())!;
+        return field.y + field.height;
+      })
+      .toBeLessThanOrEqual(visible - 8);
+    const position = (await form.boundingBox())!;
+    expect({ ...position, y: position.y + (await page.evaluate(() => window.scrollY)) }).toEqual(
+      before,
+    );
     const submit = page.getByRole('button', { name: 'Sign in' });
     await scrollAuthAction(submit, 812 - KEYBOARD_PX - (await accessoryClearance(page)));
     const box = await submit.boundingBox();
