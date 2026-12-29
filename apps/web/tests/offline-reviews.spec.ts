@@ -54,14 +54,7 @@ async function useReviewFixture(page: Page) {
     expire: false,
     requests: [] as { path: string; body: Record<string, unknown> }[],
     card: undefined as Record<string, unknown> | undefined,
-    plans: 0,
   };
-  page.on('response', async (response) => {
-    if (response.url().endsWith('/api/study/session') && response.ok()) {
-      state.plans++;
-      state.card = (await response.json()).cards[0];
-    }
-  });
   await page.route('**/api/account', (route) =>
     state.offline ? route.abort('internetdisconnected') : route.fallback(),
   );
@@ -107,8 +100,14 @@ async function useReviewFixture(page: Page) {
   };
   await page.route('**/api/reviews', deliver);
   await page.route('**/api/reviews/undo', deliver);
+  // Every sitting uses the same fixture card. Read it before navigation
+  // can discard the response body of a later background refresh.
+  const session = page.waitForResponse(
+    (response) => response.url().endsWith('/api/study/session') && response.ok(),
+  );
   await page.goto('/');
   await page.getByRole('button', { name: 'Study', exact: true }).click();
+  state.card = (await (await session).json()).cards[0];
   await expect(page.getByRole('button', { name: 'Show answer', exact: true })).toBeVisible();
   return state;
 }
