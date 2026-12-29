@@ -7,7 +7,7 @@ import { useTranslate } from '../../i18n/locale';
 import { findDeck, useDeckTree } from '../../lib/decks';
 import { accountEpoch, useOffline } from '../../lib/offline';
 import { BackLink, PageHeader } from '../../ui/page-header';
-import { Row, RowChevron } from '../../ui/row';
+import { RowChevron } from '../../ui/row';
 
 const CHECKS = [
   {
@@ -42,35 +42,41 @@ export function LibraryChecksScreen() {
   const navigate = useNavigate();
   const offline = useOffline();
   return (
-    <section data-screen="" className="flex flex-col gap-16">
+    <section data-screen="" className="flex flex-col gap-20">
       <PageHeader
+        compact
         title={t('checks.title')}
         back={
           <BackLink label={t('library.title')} onClick={() => void navigate({ to: '/library' })} />
         }
       />
-      <div className="grid auto-rows-fr gap-12">
+      <p className="text-15 leading-read text-secondary">{t('checks.hint')}</p>
+      <div className="grid gap-16">
         {CHECKS.map((check) => (
-          <div key={check.to} data-g="card" className="rounded-24 border">
-            <Row
-              standalone={false}
-              className="h-full min-h-96 gap-16 rounded-24 px-20"
-              leading={
-                <span className="flex size-40 shrink-0 items-center justify-center rounded-12 bg-fill-accent-quiet text-accent">
-                  <check.Icon size={20} strokeWidth={1.5} aria-hidden="true" />
-                </span>
-              }
-              title={<span className="text-17 font-semibold">{t(check.title)}</span>}
-              subtitle={<span className="text-13 leading-snug">{t(check.subtitle)}</span>}
-              trailing={<RowChevron />}
-              onClick={() =>
-                void navigate({
-                  to: check.to,
-                  state: { checksOrigin: { accountId: offline.accountId, visit: accountEpoch() } },
-                })
-              }
-            />
-          </div>
+          <button
+            key={check.to}
+            type="button"
+            data-row=""
+            data-g="card"
+            className="flex min-h-0 flex-col gap-12 rounded-24 border p-20 text-left hover:bg-raised"
+            onClick={() =>
+              void navigate({
+                to: check.to,
+                state: { checksOrigin: { accountId: offline.accountId, visit: accountEpoch() } },
+              })
+            }
+          >
+            <span className="flex w-full items-center gap-12">
+              <span className="grid size-40 shrink-0 place-items-center rounded-12 bg-fill-accent-quiet text-accent">
+                <check.Icon size={20} strokeWidth={1.75} aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1 text-17 font-semibold text-primary">
+                {t(check.title)}
+              </span>
+              <RowChevron />
+            </span>
+            <span className="text-15 leading-read text-secondary">{t(check.subtitle)}</span>
+          </button>
         ))}
       </div>
     </section>

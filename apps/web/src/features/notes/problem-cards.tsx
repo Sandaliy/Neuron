@@ -108,7 +108,11 @@ function ProblemCardsBrowser({ deckId }: { readonly deckId: string | undefined }
   };
   return (
     <section data-screen="" className="flex min-w-0 flex-col gap-16">
-      <PageHeader title={t('problems.title')} back={<CheckBack deckId={deckId} />} />
+      <PageHeader
+        compact={!deckId}
+        title={t('problems.title')}
+        back={<CheckBack deckId={deckId} />}
+      />
       <ScopeSelect
         label={t('problems.scope')}
         value={deckId ?? ''}

@@ -9,7 +9,7 @@ import { ApiFailure } from '../../lib/api';
 import { hasServerAuthority, useCapabilities } from '../../lib/capabilities';
 import { accountEpoch, offlineState } from '../../lib/offline';
 import { Button, buttonClassName } from '../../ui/button';
-import { Card, GroupLabel } from '../../ui/card';
+import { Card } from '../../ui/card';
 
 export function AccountExport() {
   const t = useTranslate();
@@ -111,10 +111,10 @@ function ExportForAccount({
 
   return (
     <section className="flex flex-col gap-12" aria-label={t('export.title')}>
-      <GroupLabel>{t('export.title')}</GroupLabel>
-      <Card className="flex flex-col gap-16">
+      <h2 className="px-4 text-17 font-semibold text-primary">{t('export.title')}</h2>
+      <Card className="flex flex-col gap-16 p-16">
         {/* "Synced to your account" is the scope: nothing waiting on a device is in it. */}
-        {!ready && <p className="text-15 text-primary">{t('export.scope')}</p>}
+        {!ready && <p className="text-14 text-secondary">{t('export.scope')}</p>}
         {/*
          * The live region is always mounted so a screen reader hears progress,
          * and it takes no room while it is empty.
@@ -164,6 +164,7 @@ function ExportForAccount({
         ) : null}
         <div className="flex flex-wrap gap-8">
           <Button
+            className={!busy && !ready ? 'w-full' : ''}
             variant={ready ? 'text' : 'quiet'}
             busy={busy}
             disabled={!capability.server}

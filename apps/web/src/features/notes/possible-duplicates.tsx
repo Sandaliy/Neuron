@@ -92,6 +92,7 @@ function DuplicateBrowser({ deckId }: { readonly deckId: string | undefined }) {
   return (
     <section data-screen="" className="flex min-w-0 flex-col gap-16">
       <PageHeader
+        compact={!deckId && browse.group === undefined}
         title={t('duplicates.title')}
         back={
           browse.group !== undefined ? (

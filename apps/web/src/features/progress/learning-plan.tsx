@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useBlocker, useNavigate, useSearch } from '@tanstack/react-router';
-import { Minus, Plus } from 'lucide-react';
+import { Copy, Minus, Plus } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 
 import {
@@ -75,7 +75,7 @@ export function LearningPlanScreen() {
         />
       ) : account.isError || tree.isError ? (
         <>
-          <PageHeader title={t('plan.title')} back={back} />
+          <PageHeader compact title={t('plan.title')} back={back} />
           <ErrorState
             message={t(describe(account.error ?? tree.error).key)}
             retryLabel={t('common.retry')}
@@ -84,7 +84,7 @@ export function LearningPlanScreen() {
         </>
       ) : (
         <>
-          <PageHeader title={t('plan.title')} back={back} />
+          <PageHeader compact title={t('plan.title')} back={back} />
           <SkeletonRows />
         </>
       )}
@@ -212,6 +212,7 @@ function PlanForm({
       }}
     >
       <PageHeader
+        compact
         title={t('plan.title')}
         back={back}
         actions={
@@ -227,17 +228,17 @@ function PlanForm({
         }
       />
       <fieldset className="min-w-0" aria-labelledby="plan-week">
-        <div className="mb-12 flex flex-wrap items-baseline justify-between gap-8">
-          <h2 id="plan-week" className="text-20 font-semibold text-primary">
-            {t('plan.week')}
-          </h2>
-          {invalidDay === undefined && (
-            <span className="text-14 tabular-nums text-secondary">
-              {t('plan.weekTotal', { minutes: numeric.format(weeklyTotal) })}
-            </span>
-          )}
-        </div>
         <Card>
+          <div className="mb-16 flex flex-wrap items-baseline justify-between gap-8">
+            <h2 id="plan-week" className="text-15 font-semibold text-primary">
+              {t('plan.week')}
+            </h2>
+            {invalidDay === undefined && (
+              <span className="text-14 tabular-nums text-secondary">
+                {t('plan.weekTotal', { minutes: numeric.format(weeklyTotal) })}
+              </span>
+            )}
+          </div>
           <div className="relative -mx-8 grid grid-cols-7">
             <DayHighlight index={weekdays.indexOf(day)} />
             {weekdays.map((index, position) => (
@@ -316,28 +317,28 @@ function PlanForm({
               })}
             </p>
           )}
-          <div className="flex min-h-44 items-center justify-end">
-            {dayGroup.some((index) => minutes[index] !== selectedMinutes) ? (
-              <Button
-                variant="text"
-                disabled={!editable || !validMinutes}
-                onClick={() =>
-                  setMinutes((previous) =>
-                    previous.map((value, index) =>
-                      dayGroup.includes(index) ? selectedMinutes : value,
-                    ),
-                  )
-                }
-              >
-                {t(day > 0 && day < 6 ? 'plan.applyWeekdays' : 'plan.applyWeekend')}
-              </Button>
-            ) : (
-              <span className="text-14 text-secondary">
-                {t(day > 0 && day < 6 ? 'plan.sameWeekdays' : 'plan.sameWeekend')}
-              </span>
-            )}
-          </div>
-          <div className="mt-4 flex items-center justify-between gap-12 border-t border-subtle pt-16">
+          <Button
+            variant="quiet"
+            className="mt-12 w-full enabled:text-accent"
+            disabled={
+              !editable ||
+              !validMinutes ||
+              !dayGroup.some(
+                (index) => Number(minutes[index]) !== Number(selectedMinutes) || !validDays[index],
+              )
+            }
+            onClick={() =>
+              setMinutes((previous) =>
+                previous.map((value, index) =>
+                  dayGroup.includes(index) ? selectedMinutes : value,
+                ),
+              )
+            }
+          >
+            <Copy size={16} aria-hidden="true" />
+            {t(day > 0 && day < 6 ? 'plan.applyWeekdays' : 'plan.applyWeekend')}
+          </Button>
+          <div className="mt-16 flex items-center justify-between gap-12 border-t border-subtle pt-16">
             <div className="flex min-w-0 flex-col gap-4">
               <label htmlFor={carryId} className="text-15 font-medium text-primary">
                 {t('plan.carry')}
@@ -359,13 +360,13 @@ function PlanForm({
       </fieldset>
       {languages.length > 0 && (
         <section className="flex min-w-0 flex-col gap-12" aria-labelledby="plan-languages">
-          <div className="flex flex-wrap items-baseline justify-between gap-8">
-            <h2 id="plan-languages" className="text-20 font-semibold text-primary">
-              {t('plan.mode')}
-            </h2>
-            <span className="text-14 text-secondary">{selectedLabel}</span>
-          </div>
-          <Card className="flex flex-col gap-12">
+          <Card className="flex flex-col gap-16">
+            <div className="flex flex-wrap items-baseline justify-between gap-8">
+              <h2 id="plan-languages" className="text-15 font-semibold text-primary">
+                {t('plan.mode')}
+              </h2>
+              <span className="text-14 text-secondary">{selectedLabel}</span>
+            </div>
             <Segmented
               label={t('plan.mode')}
               value={mode}

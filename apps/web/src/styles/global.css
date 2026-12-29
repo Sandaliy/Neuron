@@ -1499,6 +1499,17 @@
   }
 }
 
+@keyframes neu-streak-fill {
+  from {
+    transform: rotate(-24deg);
+    opacity: 0;
+  }
+}
+.neu-streak-ring {
+  transform-origin: center;
+  animation: neu-streak-fill var(--dur-learning) var(--ease-enter) backwards;
+}
+
 @keyframes neu-answer-divider {
   from {
     transform: scaleX(0);

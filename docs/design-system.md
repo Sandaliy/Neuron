@@ -193,10 +193,11 @@ of day; the full stamp is its tooltip). A long path truncates, the date never do
 widens the list. It is part of the row's surface and press, never a strip under it. A pressable row
 is a button, and its focus ring is inset so a group's overflow cannot clip it.
 
-**Page header** (`ui/page-header.tsx`). Every screen's head, in one order: Back and the screen's
-actions on one row, the title on its own row, then a location line only when Back does not already
-say where the thing is, then at most one line of description. A screen at the top of a tab (Today,
-Library, Settings) has no Back; its title shares the row with its actions. `BackLink` is a chevron and
+**Page header** (`ui/page-header.tsx`). Back and the screen's actions share a row. A compact
+header centers a short, fixed title between them. On narrow phones or for variable titles such
+as Deck names, the title gets its own row below the controls. A location line appears only when
+Back does not already say where the thing is. At most one line of description follows. A screen at the top
+of a tab (Today, Library, Settings) has no Back and its title shares the row with its actions. `BackLink` is a chevron and
 the name of the place it returns to, never the bare word Back. In the hierarchy, Back names the parent
 (`CollectionBack`). From a list (search, Recent, a tag, a check), Back returns to that list by history,
 keeping its position, and `CollectionLocation` puts the Deck path under the title as one quiet line of
@@ -209,6 +210,8 @@ starting at the text), `GroupLabel`.
 **Floating** (`ui/dialog.tsx`, `ui/toast.tsx`, `ui/sheen.tsx`, and the tab bar in `app/shell.tsx`).
 Maximum two floating layers on screen. A dialog is a centred panel, at every width, and everything it
 holds fits without scrolling. A toast is one line with no action and leaves by itself.
+The bottom tab bar uses semibold text labels at 15px (14px below 360px). The moving pill marks
+the active tab without shifting the labels.
 
 **Status** (`ui/chip.tsx`, `ui/progress.tsx`, `ui/spinner.tsx`, `ui/states.tsx`). Four chip tones and
 no others: due, new, slipping, scheduled. The spinner appears only inside a control that was pressed; a

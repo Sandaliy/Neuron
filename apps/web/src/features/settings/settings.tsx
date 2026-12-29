@@ -3,7 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { CalendarDays } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { THEMES, isAcceptablePassword } from '@neuron/shared';
+import { THEMES, isAcceptablePassword, learningPlanOf } from '@neuron/shared';
 import type { MessageKey, Theme } from '@neuron/shared';
 
 import { useTranslate } from '../../i18n/locale';
@@ -16,7 +16,7 @@ import { GLASS_LEVELS, GLASS_SCOPES, useGlass } from '../../preferences/glass';
 import { useMotion } from '../../preferences/motion';
 import { useTheme } from '../../theme/use-theme';
 import { Button } from '../../ui/button';
-import { Card, GroupLabel, RowGroup } from '../../ui/card';
+import { Card, RowGroup } from '../../ui/card';
 import { DIALOG_FORM, Dialog, DialogBody, DialogFooter } from '../../ui/dialog';
 import { PageHeader } from '../../ui/page-header';
 import { Row, RowChevron } from '../../ui/row';
@@ -46,6 +46,12 @@ import type { ReactNode } from 'react';
 export function SettingsScreen() {
   const t = useTranslate();
   const account = useAccount();
+  const weekly = account.data
+    ? learningPlanOf(account.data.settings, account.data.languageShares).minutesByWeekday.reduce(
+        (sum, minutes) => sum + minutes,
+        0,
+      )
+    : 0;
 
   return (
     <section data-screen="" className="flex flex-col gap-24">
@@ -59,14 +65,19 @@ export function SettingsScreen() {
             to="/settings/learning-plan"
             data-g="card"
             data-row=""
-            className="flex min-h-96 items-center gap-16 rounded-24 border p-20 text-primary"
+            aria-label={`${t('plan.title')} ${t('plan.settingsHint')}`}
+            aria-describedby="weekly-time"
+            className="flex min-h-72 items-center gap-12 rounded-24 border px-16 py-12 text-primary hover:bg-raised max-[359px]:gap-8"
           >
-            <span className="flex size-44 shrink-0 items-center justify-center rounded-12 bg-fill-accent-quiet text-accent">
-              <CalendarDays size={20} strokeWidth={1.5} aria-hidden="true" />
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col gap-4">
-              <span className="text-20 font-semibold">{t('plan.title')}</span>
-              <span className="text-14 text-secondary">{t('plan.settingsHint')}</span>
+            <CalendarDays
+              size={20}
+              strokeWidth={1.75}
+              className="shrink-0 text-accent max-[359px]:hidden"
+              aria-hidden="true"
+            />
+            <span className="min-w-0 flex-1 text-17 font-semibold">{t('plan.title')}</span>
+            <span id="weekly-time" className="text-right text-14 tabular-nums text-secondary">
+              {t('plan.weekTotal', { minutes: weekly })}
             </span>
             <RowChevron />
           </Link>
@@ -89,13 +100,13 @@ export function SettingsScreen() {
 function Group({ title, children }: { readonly title: string; readonly children: ReactNode }) {
   return (
     <div className="flex flex-col gap-12">
-      <GroupLabel>{title}</GroupLabel>
+      <h2 className="px-4 text-17 font-semibold text-primary">{title}</h2>
       {children}
     </div>
   );
 }
 
-/** A label over a control, with the sentence that explains it underneath. */
+/** Stack labels when there is too little space for the options beside them. */
 function Setting({
   label,
   hint,
@@ -106,10 +117,10 @@ function Setting({
   readonly children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-8">
-      <span className="text-13 font-semibold text-secondary">{label}</span>
-      {children}
-      {hint ? <span className="text-13 leading-snug text-tertiary">{hint}</span> : undefined}
+    <div className="grid items-center gap-8 py-12 min-[360px]:grid-cols-[minmax(0,1fr)_minmax(13rem,2fr)]">
+      <span className="text-15 text-primary">{label}</span>
+      <div className="min-w-0 [&_label]:px-4">{children}</div>
+      {hint && <p className="col-span-full text-14 text-secondary">{hint}</p>}
     </div>
   );
 }
@@ -156,7 +167,7 @@ function Appearance() {
 
   return (
     <Group title={t('settings.appearance')}>
-      <Card className="grid grid-cols-1 gap-20 sm:grid-cols-2">
+      <Card className="divide-y divide-subtle px-16 py-4">
         <Setting label={t('settings.theme')}>
           <Segmented
             label={t('settings.theme')}
@@ -203,8 +214,8 @@ function Appearance() {
           reads the way every other switch in the interface does: on is the
           thing happening. It was "Less movement", where on meant off.
         */}
-        <div className="flex items-center justify-between gap-16 self-end">
-          <span className="text-13 font-semibold text-secondary">{t('settings.motion')}</span>
+        <div className="flex min-h-56 items-center justify-between gap-16 py-8">
+          <span className="text-15 text-primary">{t('settings.motion')}</span>
 
           <Switch
             label={t('settings.motion')}
@@ -268,7 +279,7 @@ function Security() {
         which of them it turned off.
       */}
       <ServerControls available={capability.server}>
-        <RowGroup>
+        <RowGroup className="[&>[data-row]]:min-h-56 [&>[data-row]]:text-15 [&>*>span>span:first-child]:text-15">
           <Row
             standalone={false}
             title={t('settings.changePasswordAction')}
@@ -290,8 +301,14 @@ function Security() {
           <Row
             standalone={false}
             title={t('auth.twoFactor.title')}
-            subtitle={twoFactorOn ? t('auth.twoFactor.on') : t('auth.twoFactor.off')}
-            trailing={<RowChevron />}
+            trailing={
+              <>
+                <span className="text-14 text-secondary">
+                  {twoFactorOn ? t('auth.twoFactor.on') : t('auth.twoFactor.off')}
+                </span>
+                <RowChevron />
+              </>
+            }
             onClick={() => setPanel(twoFactorOn ? 'totp-off' : 'totp-on')}
           />
         </RowGroup>
@@ -550,7 +567,7 @@ function Account({
 
   return (
     <Group title={t('settings.account')}>
-      <RowGroup>
+      <RowGroup className="[&>[data-row]]:min-h-56 [&>[data-row]]:text-15 [&>*>span>span:first-child]:text-15">
         <Row
           standalone={false}
           title={t('auth.email.label')}
