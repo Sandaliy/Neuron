@@ -83,6 +83,7 @@ export function NoteCategoriesScreen() {
   return (
     <section data-screen="" className="flex flex-col gap-16">
       <PageHeader
+        compact
         title={t('categories.title')}
         back={
           <BackLink label={t('library.title')} onClick={() => void navigate({ to: '/library' })} />

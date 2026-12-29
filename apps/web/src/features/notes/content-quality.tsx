@@ -81,6 +81,7 @@ function QualityBrowser() {
   return (
     <section data-screen="" className="flex min-w-0 flex-col gap-16">
       <PageHeader
+        compact={!category}
         title={t('quality.title')}
         back={
           category ? (

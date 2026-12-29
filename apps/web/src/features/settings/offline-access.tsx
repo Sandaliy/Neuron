@@ -21,7 +21,7 @@ import { deliverPractice, practiceHeld } from '../../lib/practice-outbox';
 import { useShellCache } from '../../lib/pwa';
 import { retryReviews, reviewEvents } from '../../lib/review-outbox';
 import { Button } from '../../ui/button';
-import { Card, GroupLabel } from '../../ui/card';
+import { Card } from '../../ui/card';
 import { Dialog, DialogBody, DialogFooter } from '../../ui/dialog';
 import { Disclosure } from '../../ui/disclosure';
 import { Spinner } from '../../ui/spinner';
@@ -93,6 +93,12 @@ export function OfflineAccess() {
     limit === 'history' ||
     (failed && ['database', 'transaction', 'recovery'].includes(state.failure!.stage));
   const online = state.validated && !state.offline;
+  const shellPending = import.meta.env.PROD && !shell.ready;
+  const saved =
+    !failed && !work.error && !work.attention && !work.waiting && !busy && state.available;
+
+  const checking = readiness.isPending || (readiness.isFetching && !readiness.data);
+  const finishSetup = saved && !checking && !readiness.error && !limit && shellPending;
 
   let status: {
     icon: ReactNode;
@@ -163,13 +169,15 @@ export function OfflineAccess() {
       icon: <Quiet icon={<CheckCircle2 size={20} strokeWidth={1.5} />} />,
       title: t('offline.status.saved'),
       detail: t(
-        readiness.isPending || (readiness.isFetching && !readiness.data)
+        checking
           ? 'offline.study.checking'
           : readiness.error
             ? 'offline.study.unavailable'
             : limit
               ? (`offline.study.${limit}` as MessageKey)
-              : 'offline.study.verified',
+              : finishSetup
+                ? 'offline.shellPending'
+                : 'offline.study.verified',
       ),
     };
 
@@ -180,20 +188,25 @@ export function OfflineAccess() {
       aria-label={t('offline.access')}
       className="flex scroll-mt-24 flex-col gap-12"
     >
-      <GroupLabel>{t('offline.access')}</GroupLabel>
-      <Card className="flex flex-col gap-12 pt-16 pb-8">
-        <div role="status" className="flex items-start gap-12">
-          <span className="shrink-0">{status.icon}</span>
+      <h2 className="px-4 text-17 font-semibold text-primary">{t('offline.access')}</h2>
+      <Card className="flex flex-col gap-12 px-16 pt-16 pb-4">
+        <div role="status" className="flex items-center gap-12 pb-4">
+          <span
+            aria-hidden="true"
+            className={`grid size-40 shrink-0 place-items-center rounded-full ${saved ? 'bg-fill-accent-quiet [&_svg]:text-accent' : 'bg-sunken'}`}
+          >
+            {status.icon}
+          </span>
           <div className="flex min-w-0 flex-1 flex-col gap-4">
-            <p className="text-15 text-primary">{status.title}</p>
-            {status.detail && <p className="text-13 text-secondary">{status.detail}</p>}
-            {status.note && <p className="text-13 text-secondary">{status.note}</p>}
+            <p className="text-15 font-semibold text-primary">{status.title}</p>
+            {status.detail && <p className="text-14 text-secondary">{status.detail}</p>}
+            {status.note && <p className="text-14 text-secondary">{status.note}</p>}
             {failed && work.error && (
-              <p className="text-13 text-secondary">{t('offline.changesUnavailable')}</p>
+              <p className="text-14 text-secondary">{t('offline.changesUnavailable')}</p>
             )}
           </div>
         </div>
-        {work.kept > 0 && <p className="text-13 text-secondary">{t('offline.reviewArchived')}</p>}
+        {work.kept > 0 && <p className="text-14 text-secondary">{t('offline.reviewArchived')}</p>}
         {status.action && <div className="flex">{status.action}</div>}
         {online && (failed || limit === 'history') && (
           <div className="flex flex-wrap items-center gap-x-20 gap-y-8">
@@ -224,17 +237,24 @@ export function OfflineAccess() {
           </div>
         )}
         <div>
-          <AppUpdates />
           <Disclosure
-            quiet
             title={t('offline.works')}
             open={details}
             onOpenChange={setDetails}
-            className="border-t border-subtle [&_.neu-disclosure-content]:pt-4 [&_.neu-disclosure-content]:pb-12"
+            className="border-t border-subtle [&>button]:min-h-52 [&>button>span]:font-normal [&>button]:text-15 [&_.neu-disclosure-content]:pt-4 [&_.neu-disclosure-content]:pb-12"
           >
-            <div className="flex flex-col gap-8 text-13 text-secondary">
+            <div className="flex flex-col gap-12 text-14 leading-read text-secondary">
               <p>{t('offline.works.available')}</p>
-              {state.available && <p>{t('offline.ready')}</p>}
+              {state.available && (
+                <p className="flex items-start gap-8">
+                  <CheckCircle2
+                    size={16}
+                    aria-hidden="true"
+                    className="mt-4 shrink-0 text-accent"
+                  />
+                  {t('offline.ready')}
+                </p>
+              )}
               {state.offline && (
                 <p>
                   {t(
@@ -244,8 +264,13 @@ export function OfflineAccess() {
                   )}
                 </p>
               )}
-              {import.meta.env.PROD && !shell.ready && <p>{t('offline.shellPending')}</p>}
-              <div className="flex flex-wrap items-center gap-x-16 gap-y-4">
+              {shellPending && !finishSetup && (
+                <p className="flex items-start gap-8 text-primary">
+                  <AlertCircle size={16} aria-hidden="true" className="mt-4 shrink-0" />
+                  {t('offline.shellPending')}
+                </p>
+              )}
+              <div className="grid gap-8 sm:grid-cols-2">
                 <Button
                   variant="quiet"
                   aria-label={t('offline.reconnect')}
@@ -254,16 +279,17 @@ export function OfflineAccess() {
                 >
                   {t('offline.reconnect')}
                 </Button>
-                <Button variant="text" onClick={exportLifecycle}>
+                <Button variant="quiet" onClick={exportLifecycle}>
                   {t('offline.diagnostics')}
                 </Button>
               </div>
             </div>
           </Disclosure>
+          <AppUpdates />
         </div>
       </Card>
       {state.failure?.code === 'collection_pending_work' && (
-        <p role="alert" className="text-13 text-secondary">
+        <p role="alert" className="text-14 text-secondary">
           {t('offline.rebuildBlocked')}
         </p>
       )}

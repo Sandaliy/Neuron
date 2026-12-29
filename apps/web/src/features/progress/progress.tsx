@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { CalendarDays } from 'lucide-react';
 import { useState } from 'react';
 
 import { progressGroupSchema, progressSchema } from '@neuron/shared';
@@ -12,13 +11,14 @@ import { describe, request } from '../../lib/api';
 import { useCapabilities } from '../../lib/capabilities';
 import { Button } from '../../ui/button';
 import { Card } from '../../ui/card';
-import { Disclosure, Fold } from '../../ui/disclosure';
+import { Disclosure } from '../../ui/disclosure';
 import { BackLink, PageHeader } from '../../ui/page-header';
 import { Segmented } from '../../ui/segmented';
 import { Select } from '../../ui/select';
 import { EmptyState, ErrorState, SkeletonRows } from '../../ui/states';
 
 import { DayHighlight } from './day-highlight';
+import { StudyCalendar } from './study-calendar';
 
 import type { Translate } from '../../i18n/locale';
 
@@ -31,7 +31,7 @@ export function ProgressScreen() {
   const account = useAccount();
   const { server } = useCapabilities();
   const [group, setGroup] = useState<ProgressGroup>('language');
-  const [period, setPeriod] = useState<'month' | 'today'>('month');
+  const [period, setPeriod] = useState<'month' | 'today'>('today');
   const { locale } = useLocale();
   const dates = new Intl.DateTimeFormat(locale, {
     month: 'short',
@@ -55,6 +55,7 @@ export function ProgressScreen() {
   return (
     <section data-screen="" className="flex flex-col gap-24">
       <PageHeader
+        compact
         title={t('progress.title')}
         back={<BackLink label={t('today.title')} onClick={() => void navigate({ to: '/' })} />}
         actions={
@@ -64,7 +65,6 @@ export function ProgressScreen() {
               void navigate({ to: '/settings/learning-plan', search: { from: 'progress' } })
             }
           >
-            <CalendarDays size={16} strokeWidth={1.5} aria-hidden="true" />
             {t('progress.planLink')}
           </Button>
         }
@@ -81,9 +81,10 @@ export function ProgressScreen() {
         <SkeletonRows rows={5} />
       ) : (
         <>
+          {data.days && <StudyCalendar key={data.through} days={data.days} />}
           <section aria-labelledby="progress-activity" className="flex flex-col gap-12">
             <div className="flex flex-wrap items-center justify-between gap-8">
-              <h2 id="progress-activity" className="text-20 font-semibold text-primary">
+              <h2 id="progress-activity" className="text-17 font-semibold text-primary">
                 {t('progress.activity')}
               </h2>
               <div className="min-w-[9rem]">
@@ -92,8 +93,8 @@ export function ProgressScreen() {
                   value={period}
                   onChange={setPeriod}
                   options={[
-                    { value: 'month', label: t('progress.last30') },
                     { value: 'today', label: t('today.title') },
+                    { value: 'month', label: t('progress.last30') },
                   ]}
                 />
               </div>
@@ -105,14 +106,12 @@ export function ProgressScreen() {
                   ? dates.formatRange(new Date(data.since), new Date(data.through))
                   : dates.format(new Date(data.through))
               }
-              days={data.days}
-              month={period === 'month'}
             />
           </section>
           <Workload data={data} />
           <section className="flex min-w-0 flex-col gap-12" aria-labelledby="progress-breakdown">
             <div className="flex flex-wrap items-center justify-between gap-8">
-              <h2 id="progress-breakdown" className="text-20 font-semibold text-primary">
+              <h2 id="progress-breakdown" className="text-17 font-semibold text-primary">
                 {t('progress.breakdown')}
               </h2>
               <Select
@@ -192,25 +191,16 @@ export function ProgressScreen() {
   );
 }
 
-function useMinutes() {
+function useNumber() {
   const { locale } = useLocale();
   const format = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
-  return (value: number) => format.format(value);
+  return (value: number) =>
+    value > 0 && value < 0.05 ? `<${format.format(0.1)}` : format.format(value);
 }
 
-function Activity({
-  dates,
-  stats,
-  days,
-  month,
-}: {
-  dates: string;
-  stats: StudyActivity;
-  days: Progress['days'];
-  month: boolean;
-}) {
+function Activity({ dates, stats }: { dates: string; stats: StudyActivity }) {
   const t = useTranslate();
-  const minutes = useMinutes();
+  const format = useNumber();
   return (
     <Card className="flex flex-col gap-16">
       {stats.answers === 0 ? (
@@ -221,31 +211,21 @@ function Activity({
       ) : (
         <>
           <dl key={dates} className="neu-fade-in grid grid-cols-[1.2fr_1fr_1fr] gap-8">
-            <Metric label={t('progress.studyTime')} value={minutes(stats.minutes)} />
+            <Metric label={t('progress.studyTime')} value={format(stats.minutes)} />
             <Metric
               label={t('progress.reviews')}
-              value={minutes(stats.answers - stats.introduced)}
+              value={format(stats.answers - stats.introduced)}
             />
-            <Metric label={t('progress.introduced')} value={minutes(stats.introduced)} />
+            <Metric label={t('progress.introduced')} value={format(stats.introduced)} />
           </dl>
-          {days && (
-            <Fold open={month}>
-              <div className="mb-8 flex justify-between gap-8 text-13 text-secondary">
-                <span>{t('progress.answersByDay')}</span>
-                <span>{dates}</span>
-              </div>
-              <ActivityBars days={days} />
-            </Fold>
+          {stats.recallAttempts >= minimumAttempts && (
+            <div className="flex items-center justify-between gap-12 text-14 text-secondary">
+              <span>{t('progress.recall')}</span>
+              <span key={dates} className="neu-fade-in font-semibold tabular-nums text-accent">
+                {Math.round((100 * stats.recalled) / stats.recallAttempts)}%
+              </span>
+            </div>
           )}
-          <div className="flex flex-wrap items-baseline justify-between gap-x-12 gap-y-4 text-14 text-secondary">
-            {month && days ? (
-              <p className="text-accent">
-                {t('progress.daysActive', { count: days.filter((day) => day.answers > 0).length })}
-              </p>
-            ) : (
-              <p>{dates}</p>
-            )}
-          </div>
           <Disclosure
             quiet
             title={t('progress.reviewDetails')}
@@ -262,71 +242,12 @@ function Activity({
                   : t('progress.retentionSample', { count: stats.recallAttempts })}
               </p>
               {stats.answers > stats.timed && <p>{t('progress.missingTime')}</p>}
-              {month && days && <ActivityCalendar days={days} />}
+              <p>{t('progress.totalAnswers', { count: stats.answers })}</p>
             </div>
           </Disclosure>
         </>
       )}
     </Card>
-  );
-}
-
-function ActivityBars({ days }: { days: NonNullable<Progress['days']> }) {
-  const t = useTranslate();
-  const { locale } = useLocale();
-  const date = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' });
-  const peak = Math.max(1, ...days.map(({ answers }) => answers));
-  return (
-    <div role="img" aria-label={t('progress.answersByDay')} className="flex h-56 items-end gap-4">
-      {days.map((day) => (
-        <span
-          key={day.date}
-          title={t('progress.calendarDay', {
-            date: date.format(new Date(day.date)),
-            count: day.answers,
-          })}
-          className={`min-h-4 flex-1 rounded-full ${day.answers ? 'bg-accent' : 'bg-strong'}`}
-          style={{ height: `${(day.answers / peak) * 100}%` }}
-        />
-      ))}
-    </div>
-  );
-}
-
-function ActivityCalendar({ days }: { days: NonNullable<Progress['days']> }) {
-  const t = useTranslate();
-  const { locale } = useLocale();
-  const shortDay = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
-  const date = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' });
-  const offset = (new Date(days[0]!.date).getUTCDay() + 6) % 7;
-  return (
-    <div className="grid grid-cols-7 gap-4 text-center text-14" aria-label={t('progress.last30')}>
-      {Array.from({ length: 7 }, (_, index) => (
-        <span aria-hidden="true" className="text-secondary" key={index}>
-          {shortDay.format(Date.UTC(2024, 0, 1 + index))}
-        </span>
-      ))}
-      {days.map((day, index) => {
-        const label = t('progress.calendarDay', {
-          date: date.format(new Date(day.date)),
-          count: day.answers,
-        });
-        const tone = day.answers
-          ? 'bg-fill-accent-quiet font-semibold text-accent'
-          : 'bg-sunken text-secondary';
-        return (
-          <span
-            key={day.date}
-            title={label}
-            style={index === 0 ? { gridColumnStart: offset + 1 } : undefined}
-            className={`rounded-8 py-4 tabular-nums ${tone}`}
-          >
-            <span aria-hidden="true">{Number(day.date.slice(-2))}</span>
-            <span className="sr-only">{label}</span>
-          </span>
-        );
-      })}
-    </div>
   );
 }
 
@@ -364,7 +285,7 @@ export function Workload({
 }) {
   const t = useTranslate();
   const { locale } = useLocale();
-  const minutes = useMinutes();
+  const minutes = useNumber();
   const dates = new Intl.DateTimeFormat(locale, {
     month: 'short',
     day: 'numeric',
@@ -373,7 +294,6 @@ export function Workload({
   const weekdays = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
   const days = data.forecast.slice(0, 7);
   const hasReviews = days.some((day) => day.minutes > 0);
-  const max = Math.max(1, ...days.flatMap((day) => [day.minutes, day.plannedMinutes]));
   const [offset, setOffset] = useState(0);
   const currentDay = Math.min(offset, days.length - 1);
   const selected = days[currentDay];
@@ -381,7 +301,7 @@ export function Workload({
   return (
     <section className="flex flex-col gap-12" aria-label={t('progress.forecast')}>
       <div className="flex items-baseline justify-between gap-8">
-        <h2 className="text-20 font-semibold text-primary">{t('progress.forecast')}</h2>
+        <h2 className="text-17 font-semibold text-primary">{t('progress.forecast')}</h2>
         {selected && hasReviews && (
           <time dateTime={selected.date} className="text-14 text-accent">
             {currentDay === 0 ? t('today.title') : dates.format(new Date(selected.date))}
@@ -391,76 +311,69 @@ export function Workload({
       <Card className="flex flex-col gap-16">
         {selected && hasReviews ? (
           <>
-            <div aria-live="polite" className="flex flex-col gap-12">
-              <dl key={selected.date} className="neu-fade-in grid grid-cols-2 gap-12">
-                <div className="flex flex-col gap-4">
-                  <dt className="flex items-center gap-8 text-13 text-secondary">
-                    <span aria-hidden="true" className="size-8 shrink-0 bg-accent" />
-                    {t('progress.estimated')}
-                  </dt>
-                  <dd className="text-20 font-semibold tabular-nums text-primary">
-                    {t('plan.minuteValue', { minutes: minutes(selected.minutes) })}
-                  </dd>
-                </div>
-                <div className="flex flex-col gap-4 border-l border-subtle pl-12">
-                  <dt className="flex items-center gap-8 text-13 text-secondary">
-                    <span
-                      aria-hidden="true"
-                      className="size-8 shrink-0 border border-secondary bg-fill-neutral"
-                    />
-                    {t(currentDay === 0 ? 'progress.leftInPlan' : 'progress.planned')}
-                  </dt>
-                  <dd className="text-20 font-semibold tabular-nums text-primary">
-                    {t('plan.minuteValue', { minutes: minutes(selected.plannedMinutes) })}
-                  </dd>
-                </div>
-              </dl>
-            </div>
-            <div
-              role="group"
-              aria-label={t('progress.forecastHelp')}
-              className="relative -mx-8 grid grid-cols-7"
-            >
-              <DayHighlight index={currentDay} />
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-8 h-96 border-b border-subtle"
+            <div>
+              <p className="mb-12 text-14 text-secondary">{t('progress.weekUnit')}</p>
+              <div
+                role="group"
+                aria-label={t('progress.forecastHelp')}
+                className="relative -mx-8 grid grid-cols-7"
               >
-                <span className="absolute inset-x-0 top-1/2 border-t border-subtle" />
-              </span>
-              {days.map((day, index) => {
-                const date = new Date(day.date);
-                const label = t(index === 0 ? 'progress.forecastToday' : 'progress.forecastDay', {
-                  date: dates.format(date),
-                  review: minutes(day.minutes),
-                  plan: minutes(day.plannedMinutes),
-                });
-                return (
-                  <button
-                    type="button"
-                    key={day.date}
-                    aria-label={label}
-                    aria-pressed={index === currentDay}
-                    onClick={() => setOffset(index)}
-                    className="relative flex min-w-0 flex-col items-center gap-8 rounded-12 py-8 text-13 text-secondary hover:text-primary focus-visible:outline-offset-[-2px] aria-pressed:font-semibold aria-pressed:text-accent"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="flex h-96 w-full items-end justify-center gap-4 px-4"
+                <DayHighlight index={currentDay} />
+                {days.map((day, index) => {
+                  const date = new Date(day.date);
+                  const label = t(index === 0 ? 'progress.forecastToday' : 'progress.forecastDay', {
+                    date: dates.format(date),
+                    review: minutes(day.minutes),
+                    plan: minutes(day.plannedMinutes),
+                  });
+                  return (
+                    <button
+                      type="button"
+                      key={day.date}
+                      aria-label={label}
+                      aria-pressed={index === currentDay}
+                      onClick={() => setOffset(index)}
+                      className="relative flex min-h-56 min-w-0 flex-col items-center justify-center gap-4 rounded-12 py-8 text-13 text-secondary hover:text-primary focus-visible:outline-offset-[-2px] aria-pressed:text-accent"
                     >
+                      <span>{weekdays.format(date)}</span>
                       <span
-                        className="w-full max-w-12 rounded-t-[4px] bg-accent"
-                        style={{ height: `${(100 * day.minutes) / max}%` }}
-                      />
-                      <span
-                        className={`w-full max-w-12 rounded-t-[4px] border border-b-0 border-secondary bg-fill-neutral ${day.plannedMinutes === 0 ? 'invisible' : ''}`}
-                        style={{ height: `${(100 * day.plannedMinutes) / max}%` }}
-                      />
-                    </span>
-                    <span aria-hidden="true">{weekdays.format(date)}</span>
-                  </button>
-                );
-              })}
+                        className={`tabular-nums font-semibold ${day.minutes >= 100 ? 'text-13' : 'text-15'}`}
+                      >
+                        {day.minutes >= 100 ? Math.round(day.minutes) : minutes(day.minutes)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div aria-live="polite" className="border-t border-subtle pt-16">
+              <div key={selected.date} className="neu-fade-in flex flex-col gap-12">
+                <dl className="grid grid-cols-2 gap-12">
+                  <div className="flex flex-col gap-4">
+                    <dt className="text-14 text-secondary">{t('progress.estimated')}</dt>
+                    <dd className="text-20 font-semibold tabular-nums text-primary">
+                      {t('plan.minuteValue', { minutes: minutes(selected.minutes) })}
+                    </dd>
+                  </div>
+                  <div className="flex flex-col gap-4 border-l border-subtle pl-16">
+                    <dt className="text-14 text-secondary">
+                      {t(currentDay === 0 ? 'progress.leftInPlan' : 'progress.planned')}
+                    </dt>
+                    <dd className="text-20 font-semibold tabular-nums text-primary">
+                      {t('plan.minuteValue', { minutes: minutes(selected.plannedMinutes) })}
+                    </dd>
+                  </div>
+                </dl>
+                <p className="text-14 text-primary">
+                  {selected.minutes === 0
+                    ? t('progress.noDue')
+                    : selected.minutes > selected.plannedMinutes
+                      ? t('progress.overBudget', {
+                          minutes: minutes(selected.minutes - selected.plannedMinutes),
+                        })
+                      : t('progress.fitsBudget')}
+                </p>
+              </div>
             </div>
           </>
         ) : (

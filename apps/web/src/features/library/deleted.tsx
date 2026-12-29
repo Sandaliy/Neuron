@@ -59,7 +59,7 @@ export function DeletedScreen() {
 
   return (
     <section data-screen="" className="flex flex-col gap-20">
-      <PageHeader title={t('deleted.title')} back={<CollectionBack tree={[]} id="" />} />
+      <PageHeader compact title={t('deleted.title')} back={<CollectionBack tree={[]} id="" />} />
       <Segmented
         value={kind}
         onChange={setKind}

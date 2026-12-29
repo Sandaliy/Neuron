@@ -9,19 +9,34 @@ test('shows measured progress and changes the attribution group', async ({ page 
   await useProgressFixture(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'Progress', exact: true }).click();
-  await expect(page.getByRole('radio', { name: '30 days' })).toBeVisible();
-  await expect(page.getByText('20 of 30 days studied')).toBeVisible();
-  await expect(page.getByRole('img', { name: 'Answers by day' })).toBeVisible();
-  await page.getByRole('radio', { name: 'Today' }).press('Space');
+  await expect(page.getByRole('radio', { name: 'Today' })).toBeChecked();
   await expect(page.getByText('12.5', { exact: true })).toBeVisible();
-  await expect(page.getByRole('img', { name: 'Answers by day' })).toBeHidden();
+  await expect(page.getByText('92%', { exact: true })).toBeVisible();
+  await expect(page.getByText('2-day streak')).toBeVisible();
+  await expect(page.getByText('20 of 30 days studied')).toBeVisible();
+  const calendar = page.getByRole('button', { name: 'Calendar' });
+  const days = page.getByRole('group', { name: 'Answers by day' });
+  await expect(days).toBeHidden();
+  await calendar.click();
+  await expect(days.getByRole('button')).toHaveCount(30);
+  const yesterday = days.getByRole('button', { name: 'Nov 29 · 28 answers' });
+  await yesterday.click();
+  await expect(yesterday).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('Nov 29 · 28 answers').last()).toBeVisible();
+  await yesterday.press('ArrowLeft');
+  await expect(days.getByRole('button', { name: 'Nov 28 · 0 answers' })).toBeFocused();
+  await calendar.click();
+  await expect(days).toBeHidden();
   await page.getByRole('radio', { name: '30 days' }).press('Space');
+  await expect(page.getByText('124.2', { exact: true })).toBeVisible();
+  await expect(page.getByText('About 11.5 min over budget.')).toBeVisible();
   await page.getByRole('button', { name: 'Review details' }).click();
   await expect(page.getByText('Recalled 89% · 268 of 300 review attempts').first()).toBeVisible();
   await page
     .getByRole('button', { name: 'Dec 1 · estimated 7.7 min · planned 15 min' })
     .press('Enter');
   const workload = page.getByRole('region', { name: 'Workload ahead' });
+  await expect(workload.getByText('Reviews fit your plan.')).toBeVisible();
   await expect(workload.getByText('Estimated review', { exact: true })).toBeVisible();
   await expect(workload.getByText('7.7 min', { exact: true })).toBeVisible();
   await expect(workload.getByText('Planned', { exact: true })).toBeVisible();
@@ -39,6 +54,7 @@ test('keeps Progress compact before the first study session', async ({ page }) =
   await useFixtures(page);
   await useProgressFixture(page, true);
   await page.goto('/progress');
+  await expect(page.getByText('Start a streak')).toBeVisible();
   await expect(page.getByText('No study activity in this period.')).toBeVisible();
   await expect(page.getByText('No reviews expected over the next seven days.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Review details' })).toHaveCount(0);
@@ -99,10 +115,14 @@ test('validates and saves the weekday plan and language shares', async ({ page }
   await expect(
     page.getByRole('group', { name: 'Minutes by day' }).getByRole('button').first(),
   ).toHaveAccessibleName('Monday · 15 min');
+  const copyWeekdays = page.getByRole('button', { name: 'Apply to Monday–Friday' });
+  await expect(copyWeekdays).toBeDisabled();
   await page.getByRole('button', { name: 'Add 5 minutes' }).click();
+  await expect(copyWeekdays).toBeEnabled();
   await expect(page.getByLabel('Monday', { exact: true })).toHaveValue('20');
   await page.getByLabel('Monday', { exact: true }).fill('22');
-  await page.getByRole('button', { name: 'Apply to Monday–Friday' }).click();
+  await copyWeekdays.click();
+  await expect(copyWeekdays).toBeDisabled();
   await page.getByRole('button', { name: 'Tuesday · 22 min' }).click();
   await expect(page.getByLabel('Tuesday', { exact: true })).toHaveValue('22');
   await page.getByRole('button', { name: 'Monday · 22 min' }).click();
