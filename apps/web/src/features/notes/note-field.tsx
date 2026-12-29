@@ -27,7 +27,7 @@ export function NoteField({
   const text = typeof value === 'string' ? value : '';
 
   function advance(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key !== 'Enter') {
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing) {
       return;
     }
 

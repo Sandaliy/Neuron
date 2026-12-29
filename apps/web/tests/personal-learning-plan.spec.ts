@@ -11,6 +11,11 @@ test('shows measured progress and changes the attribution group', async ({ page 
   await page.getByRole('button', { name: 'Progress', exact: true }).click();
   await expect(page.getByRole('radio', { name: '30 days' })).toBeVisible();
   await expect(page.getByText('20 of 30 days studied')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Answers by day' })).toBeVisible();
+  await page.getByRole('radio', { name: 'Today' }).press('Space');
+  await expect(page.getByText('12.5', { exact: true })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Answers by day' })).toBeHidden();
+  await page.getByRole('radio', { name: '30 days' }).press('Space');
   await page.getByRole('button', { name: 'Review details' }).click();
   await expect(page.getByText('Recalled 89% · 268 of 300 review attempts').first()).toBeVisible();
   await page
@@ -37,6 +42,32 @@ test('keeps Progress compact before the first study session', async ({ page }) =
   await expect(page.getByText('No study activity in this period.')).toBeVisible();
   await expect(page.getByText('No reviews expected over the next seven days.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Review details' })).toHaveCount(0);
+});
+
+test('keeps unsaved minutes when switching days or cancelling navigation', async ({ page }) => {
+  await useFixtures(page);
+  await page.goto('/settings/learning-plan');
+  const monday = page.getByLabel('Monday', { exact: true });
+  const carry = page.getByRole('switch', { name: 'Carry over unused minutes' });
+  await expect(carry).toBeVisible();
+  const top = () => carry.evaluate((element) => element.getBoundingClientRect().top);
+  const before = await top();
+  await monday.fill('25');
+  await expect(page.getByText('145 min/week')).toBeVisible();
+  expect(await top()).toBe(before);
+  await monday.fill('1441');
+  await page.getByRole('button', { name: 'Wednesday · 15 min' }).click();
+  await expect(page.getByText(/Monday needs a whole number/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: /Monday needs/ }).click();
+  await monday.fill('25');
+  const leave = page.getByRole('link', { name: 'Library', exact: true });
+  await leave.click();
+  await page.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(monday).toHaveValue('25');
+  await leave.click();
+  await page.getByRole('button', { name: 'Discard changes' }).click();
+  await expect(page).toHaveURL(/\/library$/);
 });
 
 test('validates and saves the weekday plan and language shares', async ({ page }) => {

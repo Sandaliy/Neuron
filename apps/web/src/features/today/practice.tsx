@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useRouterState } from '@tanstack/react-router';
-import { SlidersHorizontal, Undo2 } from 'lucide-react';
+import { ChevronDown, SlidersHorizontal, Undo2 } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -476,12 +476,14 @@ function PersistentPractice({
             <strong data-numeric="" className="text-15 font-medium text-primary">
               {learning}
             </strong>
+            <span aria-hidden="true">{t('practice.learning')}</span>
           </div>
           <div
             role="group"
             className="flex items-baseline justify-end gap-8 text-right"
             aria-label={t('practice.knownIndicator', { count: known })}
           >
+            <span aria-hidden="true">{t('practice.know')}</span>
             <strong data-numeric="" className="text-15 font-medium text-primary">
               {known}
             </strong>
@@ -555,10 +557,17 @@ function PersistentPractice({
           </Button>
         </Card>
       ) : !run || configuring ? (
-        <>
-          <div className="flex flex-col gap-12">
+        <Card className="flex min-w-0 flex-col gap-16">
+          <div className="flex flex-wrap items-baseline justify-between gap-8">
             <h2 className="text-20 text-primary">{t('practice.settings')}</h2>
-            <label className="flex flex-col gap-8 text-14">
+            {notes.length > 0 && (
+              <p className="text-14 text-secondary tabular-nums">
+                {t('practice.pool', { count: eligible.length, total: notes.length })}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-col gap-12">
+            <label className="flex flex-col gap-8 text-14 text-secondary">
               {t('practice.response')}
               <Select
                 value={response}
@@ -599,7 +608,7 @@ function PersistentPractice({
               )}
             </div>
           )}
-          <div className="grid grid-cols-2 gap-12">
+          <div className="grid gap-12 min-[360px]:grid-cols-2">
             {(['front', 'back'] as const).map((side) => (
               <PracticeFieldChoice
                 key={side}
@@ -610,11 +619,6 @@ function PersistentPractice({
               />
             ))}
           </div>
-          {notes.length > 0 && (
-            <p className="text-14 text-secondary">
-              {t('practice.pool', { count: eligible.length, total: notes.length })}
-            </p>
-          )}
           {issue && (
             <div role="status" className="flex flex-col gap-8 text-13 text-secondary">
               <p id={issueId}>{t(issue)}</p>
@@ -654,6 +658,7 @@ function PersistentPractice({
             </div>
           )}
           <Button
+            full
             variant="primary"
             aria-describedby={
               [
@@ -681,7 +686,7 @@ function PersistentPractice({
               {t('common.cancel')}
             </Button>
           )}
-        </>
+        </Card>
       ) : (
         <>
           {current ? (
@@ -958,10 +963,11 @@ function PracticeFieldChoice({
   const [draft, setDraft] = useState(practiceFields(value));
   const trigger = useRef<HTMLButtonElement | null>(null);
   return (
-    <div className="flex min-w-0 flex-col gap-8 text-13 text-secondary">
+    <div className="flex min-w-0 flex-col gap-8 text-14 text-secondary">
       <span>{label}</span>
       <Button
-        className="justify-start text-left"
+        contentAlign="spread"
+        className="min-h-48 text-left [&>span]:text-primary"
         onClick={(event) => {
           trigger.current = event.currentTarget;
           event.currentTarget.focus({ preventScroll: true });
@@ -969,9 +975,17 @@ function PracticeFieldChoice({
           setOpen(true);
         }}
       >
-        {practiceFields(value)
-          .map((field) => t(practiceFieldLabel(field)))
-          .join(' + ')}
+        <span className="min-w-0 break-words">
+          {practiceFields(value)
+            .map((field) => t(practiceFieldLabel(field)))
+            .join(' + ')}
+        </span>
+        <ChevronDown
+          size={16}
+          strokeWidth={1.5}
+          aria-hidden="true"
+          className="shrink-0 text-secondary"
+        />
       </Button>
       <Dialog
         open={open}

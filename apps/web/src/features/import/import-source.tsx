@@ -23,6 +23,7 @@ import { TextArea } from '../../ui/textarea';
 import { CollectionPicker } from '../library/collection-picker';
 
 export type ImportMode = 'simple' | 'table' | 'json' | 'file';
+const modes: readonly ImportMode[] = ['simple', 'table', 'json', 'file'];
 
 export function fieldLabelKey(field: string): MessageKey {
   if (field === 'tags') return 'note.tags';
@@ -116,7 +117,7 @@ export function ImportSource({
     const parsed = parseImport(raw, detectFormat(raw), { noteType });
     if (parsed.failures.length || parsed.noteType !== noteType) {
       setAppendError(true);
-      return;
+      return false;
     }
     setAppendError(false);
     const simpleFields = parsed.rows.every(
@@ -141,7 +142,7 @@ export function ImportSource({
       onFormat(noteType === 'cloze' ? 'text' : 'tsv');
       setLeft('');
       setRight('');
-      return;
+      return true;
     }
     onRaw(
       JSON.stringify(
@@ -162,6 +163,7 @@ export function ImportSource({
     onFormat('json');
     setLeft('');
     setRight('');
+    return true;
   }
 
   return (
@@ -195,17 +197,28 @@ export function ImportSource({
           {t('import.mode')}
         </p>
         <div
-          className="grid grid-cols-4 gap-4 rounded-12 border border-subtle bg-sunken p-4"
+          className="grid grid-cols-4 rounded-12 border border-subtle bg-sunken p-4"
+          data-slot="segmented"
           role="group"
           aria-labelledby="import-mode"
         >
-          {(['simple', 'table', 'json', 'file'] as const).map((value) => (
+          <span
+            data-slot="segmented-thumb"
+            aria-hidden="true"
+            style={
+              {
+                '--seg-count': modes.length,
+                '--seg-index': modes.indexOf(mode),
+              } as React.CSSProperties
+            }
+          />
+          {modes.map((value) => (
             <button
               key={value}
               type="button"
               data-tone="text"
               aria-pressed={mode === value}
-              className={`min-h-44 min-w-0 rounded-8 px-4 text-14 focus-visible:outline-offset-[-2px] ${mode === value ? 'bg-selected font-semibold text-primary' : 'text-secondary hover:bg-raised hover:text-primary'}`}
+              className={`relative min-h-44 min-w-0 rounded-8 px-4 text-13 focus-visible:outline-offset-[-2px] ${mode === value ? 'font-semibold text-primary' : 'text-secondary hover:text-primary'}`}
               onClick={() => {
                 onMode(value);
                 onFormat(value === 'json' ? 'json' : '');
@@ -273,7 +286,7 @@ export function ImportSource({
         <TextArea
           id={listId}
           value={raw}
-          rows={6}
+          rows={mode === 'simple' ? 4 : 6}
           spellCheck={false}
           onChange={(event) => {
             onRaw(event.target.value);
@@ -283,11 +296,33 @@ export function ImportSource({
       </div>
       {mode === 'simple' && (
         <div
-          className={`grid items-end gap-12 rounded-12 border border-subtle p-16 ${noteType === 'cloze' ? '' : 'sm:grid-cols-2 [&>button]:sm:col-span-2 [&>p]:sm:col-span-2'}`}
+          className={`grid items-end gap-12 rounded-18 bg-sunken p-12 ${noteType === 'cloze' ? '' : 'grid-cols-2 [&>button]:col-span-2 [&>p]:col-span-2'}`}
+          onKeyDown={(event) => {
+            if (
+              event.key !== 'Enter' ||
+              event.nativeEvent.isComposing ||
+              !(event.target instanceof HTMLInputElement)
+            )
+              return;
+            event.preventDefault();
+            if (event.repeat) return;
+            const [first, second] = event.currentTarget.querySelectorAll('input');
+            if (event.target === first && second) {
+              second.focus();
+              return;
+            }
+            if (!left.trim() || (noteType !== 'cloze' && !right.trim())) return;
+            if (append()) first?.focus({ preventScroll: true });
+          }}
         >
           <FormField label={t(fieldLabelKey(leftField))}>
             {(props) => (
-              <Input {...props} value={left} onChange={(event) => setLeft(event.target.value)} />
+              <Input
+                {...props}
+                value={left}
+                enterKeyHint={noteType === 'cloze' ? 'done' : 'next'}
+                onChange={(event) => setLeft(event.target.value)}
+              />
             )}
           </FormField>
           {noteType !== 'cloze' && (
@@ -295,6 +330,7 @@ export function ImportSource({
               {(props) => (
                 <Input
                   {...props}
+                  enterKeyHint="done"
                   value={right}
                   onChange={(event) => setRight(event.target.value)}
                 />

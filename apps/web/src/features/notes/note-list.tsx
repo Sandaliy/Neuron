@@ -369,7 +369,7 @@ export function NoteListScreen({
                 onClick={() => void navigate({ to: '/notes/new', search: deckSearch })}
               >
                 <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
-                {t('notes.newNote')}
+                <span className="max-[359px]:sr-only">{t('notes.newNote')}</span>
               </Button>
             </ServerControls>
           </>
@@ -453,7 +453,7 @@ export function NoteListScreen({
               }}
             />
           )}
-          <div className="flex flex-wrap items-center gap-8">
+          <div className="flex flex-wrap items-center gap-8 max-[359px]:[&_button]:px-8">
             {recent ? (
               <Button
                 variant="quiet"
@@ -467,7 +467,7 @@ export function NoteListScreen({
                 {t('notes.refreshRecent')}
               </Button>
             ) : (
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 max-[359px]:[&_select]:pr-24 max-[359px]:[&_select]:pl-8 max-[359px]:[&_svg]:right-8">
                 <Select
                   value={sort}
                   aria-label={t('notes.sort')}
@@ -504,7 +504,7 @@ export function NoteListScreen({
             )}
           </div>
           {filtersOpen && (
-            <div className="flex flex-col gap-12 rounded-12 border border-default p-16">
+            <div className="neu-reveal flex flex-col gap-12 rounded-12 border border-default p-16">
               <p className="text-13 leading-read text-secondary">{t('notes.progressHint')}</p>
               <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
                 <Select

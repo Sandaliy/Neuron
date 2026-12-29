@@ -127,8 +127,11 @@ test('study previews, durably advances before acknowledgement, retries the same 
   await page.getByRole('button', { name: 'Study', exact: true }).click();
   await expect(page.getByText('Question 1', { exact: true })).toBeVisible();
   await expect(page.getByText('Answer 1', { exact: true })).toHaveCount(0);
+  const surface = page.locator('.neu-learning-card');
+  const front = await surface.boundingBox();
   await page.getByRole('button', { name: 'Show answer' }).click();
   await expect(page.getByText('Answer 1', { exact: true })).toBeVisible();
+  expect(await surface.boundingBox()).toEqual(front);
   for (const rating of ['Again', 'Hard', 'Good', 'Easy'])
     await expect(
       page.getByRole('button', { name: new RegExp(`^${rating} [0-9]+ (min|d)$`) }),

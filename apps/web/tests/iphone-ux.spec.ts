@@ -161,6 +161,43 @@ test('empty decks hide browse controls; selection actions stay in the page and o
   await page.screenshot({ path: test.info().outputPath('selection-mobile.png'), fullPage: true });
 });
 
+test('Enter follows the vocabulary pair and preserves optional fields when folded', async ({
+  page,
+}) => {
+  await stubApi(page);
+  await page.goto('/notes/new?deckId=d3');
+  const word = page.getByRole('textbox', { name: 'Word', exact: true });
+  const translation = page.getByRole('textbox', { name: 'Translation', exact: true });
+  await word.fill('Baum');
+  await word.press('Enter');
+  await expect(translation).toBeFocused();
+  await translation.fill('tree');
+  const context = page.getByRole('button', { name: 'Reading, definition and examples' });
+  const definition = page.getByRole('textbox', { name: 'Definition' });
+  await context.click();
+  await definition.fill('A plant');
+  await context.click();
+  await expect(context).toContainText('Has details');
+  await context.click();
+  await expect(definition).toHaveValue('A plant');
+});
+
+test('Enter adds a complete Import pair and returns to the first field', async ({ page }) => {
+  await stubApi(page);
+  await page.goto('/import?deckId=d3');
+  const word = page.getByRole('textbox', { name: 'Word', exact: true });
+  const translation = page.getByRole('textbox', { name: 'Translation', exact: true });
+  await word.fill('Baum');
+  await word.press('Enter');
+  await expect(translation).toBeFocused();
+  await translation.press('Enter');
+  await expect(word).toHaveValue('Baum');
+  await translation.fill('tree');
+  await translation.press('Enter');
+  await expect(word).toBeFocused();
+  await expect(page.getByLabel('Your list')).toHaveValue('Baum\ttree');
+});
+
 for (const storedLocale of ['en', 'ru'] as const) {
   test(`import explains fields, adds separate word/translation and previews cloze in ${storedLocale}`, async ({
     page,

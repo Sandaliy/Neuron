@@ -599,9 +599,9 @@ export function StudyScreen({
               ) : undefined
             }
           />
-          <div className="neu-learning-actions mt-auto flex min-h-[72px] flex-col justify-end gap-8">
+          <div className="neu-learning-actions mt-auto flex flex-col justify-end gap-8">
             {revealed && intervals ? (
-              <div className="neu-reveal grid grid-cols-4 gap-8">
+              <div className="neu-reveal grid grid-cols-4 gap-8 [&>button]:min-h-56 [&>button]:px-4 [&>button]:py-4">
                 {RATINGS.map((rating, index) => {
                   const days = intervals[(index + 1) as Rating].intervalDays;
                   return (
@@ -609,10 +609,10 @@ export function StudyScreen({
                       key={rating}
                       layout="stacked"
                       disabled={pending > 0 || !!transportError}
-                      className="min-w-0 border-strong px-4 py-8 text-primary"
+                      className="min-w-0 border-strong"
                       onClick={() => grade(index)}
                     >
-                      <span>{t(`study.${rating}`)}</span>
+                      <span className="text-primary">{t(`study.${rating}`)}</span>
                       <span
                         className="whitespace-nowrap text-12 font-normal text-tertiary"
                         data-numeric=""
@@ -630,6 +630,7 @@ export function StudyScreen({
             ) : (
               <Button
                 full
+                className="min-h-56 py-12"
                 variant={typedAnswer ? 'quiet' : 'primary'}
                 disabled={!!transportError}
                 onClick={(event) => {
