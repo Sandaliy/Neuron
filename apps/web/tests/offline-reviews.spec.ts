@@ -343,7 +343,10 @@ test('Settings paints the simulated iPhone status area over scrolling headings',
   await page.evaluate(() => document.documentElement.style.setProperty('--safe-top', '47px'));
   await page.getByRole('region', { name: 'Offline & sync' }).evaluate((element) => {
     document.body.style.minHeight = '2400px';
-    window.scrollTo(0, element.getBoundingClientRect().top + window.scrollY - 12);
+    // WebKit truncates fractional scroll offsets. Round the document
+    // position the same way we measure the resulting viewport position.
+    const top = Math.round(element.getBoundingClientRect().top + window.scrollY);
+    window.scrollTo(0, top - 12);
   });
   await expect
     .poll(() =>
