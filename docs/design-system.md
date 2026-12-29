@@ -54,6 +54,7 @@ spacing value off the scale, a raw duration, or a raw token name in a component.
 | `--surface-floating-solid` | `bg-floating-solid` | The same layer with no blur. The fallback, and the `off` level |
 | `--surface-folder-glass`   | —                   | A denser organizational tint over the shared collection glass  |
 | `--surface-sheet`          | `bg-sheet`          | A sheet or a panel over a scrim, which can be sheerer          |
+| `--surface-sheet-dense`    | CSS only            | An iOS dialog that stays readable when backdrop blur drops out |
 | `--surface-nested`         | `bg-nested`         | Glass inside glass, which is opaque by rule                    |
 | `--skeleton`               | `bg-skeleton`       | The shape of content that has not arrived                      |
 | `--scrim`                  | `bg-scrim`          | Flat colour behind a sheet. Never blurred                      |
@@ -331,9 +332,11 @@ near the 60 Hz display cap are not evidence of a general production speedup.
 ## Motion rules
 
 Entrances and exits animate transform and opacity. Inline disclosures also interpolate height.
-On iOS, the dialog band and typing frame ease changes in available height over `--dur-2`.
-The typing frame expands over `--dur-learning` on dismissal. Apply the visual viewport's top
-offset directly so the frame stays aligned during a pan. Keep the backdrop blur stationary.
+On iOS, lay out the dialog or typing session once per new keyboard measurement. Move its layers
+from their displayed positions over `--dur-3`. If another measurement arrives during travel,
+continue from the current positions over `--dur-2`. Only the empty glass surfaces scale.
+Subtract the visual viewport offset at both ends so a browser pan takes effect immediately.
+On other phones the typing frame expands over `--dur-learning` on dismissal.
 The bounded 160px Practice completion ring is the sole paint exception: its SVG stroke-dashoffset
 and numeric percentage advance together over `--dur-completion` (720 ms, the one duration outside
 the four), on `--ease-inout`, after the panel's own `--dur-2` entrance, without delaying controls.
@@ -358,9 +361,11 @@ fill `forwards`, because something on its way out has to stay where it ended unt
   Undo brings the previous one back from the left; the card surface stays put, so a sitting reads as
   one card being turned. The typing layout follows measured keyboard coverage. Focusing the answer
   field alone leaves the card at its current size.
-- Dialogs grow from 8px below at scale 0.96 and leave towards 6px below at scale 0.98. Panel and scrim
-  use `--dur-3` in both directions. The portal band stays mounted through the exit. The panel takes
-  focus on entry so a text field does not open the keyboard during the entrance.
+- Dialogs grow from 8px below at scale 0.96 over `--dur-3`. The panel takes focus on entry so a
+  field cannot open the keyboard during the entrance. The panel and scrim fade together in place
+  over `--dur-2`. Keep both mounted through the exit even if the keyboard closes first.
+- On iOS, learning surfaces and glass layers under an open modal keep their border and tint
+  without the costly shadow stacks. Dialogs use a denser tint to keep background text subdued.
 - The app background stays stationary at every width. The scrim, glass surface and shadow provide
   depth without transforming the root or changing the containing block of fixed navigation.
 - Menus open out of their trigger: a 4px approach and scale 0.96 from Radix's collision-aware origin,
@@ -446,8 +451,8 @@ scrolls the whole panel so every control is reachable. Compose dialog forms with
 `DialogBody` and `DialogFooter`. At 375 by 812, fixed-form dialogs fit in English with the keyboard
 closed, as checked by `tests/dialogs.spec.ts`.
 
-On iOS, tapping a field in a dialog or typing session focuses it in place. Check its local
-scroll box again at the end of the height transition. Opening a dialog leaves the background
+On iOS, tapping a field in a dialog or typing session focuses it in place. Scroll its local
+box before measuring the destination of the move. Opening a dialog leaves the background
 document's scroll range alone. Password strength and confirmation feedback reserve space so
 typing the first character keeps the surrounding fields in place.
 

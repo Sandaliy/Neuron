@@ -116,11 +116,14 @@ test('Study keeps a two-line prompt readable through repeated keyboard transitio
       viewport.dispatchEvent(new Event('resize'));
       const start = performance.now();
       const heights = [];
+      const layouts = new Set<number>();
+      const surface = element.querySelector('.neu-learning-surface')!;
       do {
         await new Promise(requestAnimationFrame);
-        heights.push(element.getBoundingClientRect().height);
+        layouts.add(element.getBoundingClientRect().height);
+        heights.push(surface.getBoundingClientRect().height);
       } while (performance.now() - start < 420);
-      return heights;
+      return { heights, layouts: layouts.size };
     }, top);
     const reading = (await card.locator('.neu-learning-reading').boundingBox())!;
     const word = (await card.locator('.neu-learning-prompt').boundingBox())!;
@@ -134,14 +137,16 @@ test('Study keeps a two-line prompt readable through repeated keyboard transitio
     );
     expect(action.y + action.height).toBeLessThanOrEqual(top + 405 - clearance - 8);
     if ((await page.locator('html').getAttribute('data-keyboard-platform')) === 'ios') {
-      expect(new Set(opening).size).toBeGreaterThan(2);
+      expect(opening.layouts).toBeLessThanOrEqual(2);
+      expect(new Set(opening.heights).size).toBeGreaterThan(2);
     }
-    for (let i = 1; i < opening.length; i++)
-      expect(opening[i]).toBeLessThanOrEqual(opening[i - 1]! + 1);
+    for (let i = 1; i < opening.heights.length; i++)
+      expect(opening.heights[i]).toBeLessThanOrEqual(opening.heights[i - 1]! + 1);
     await input.fill('Sorg');
     await input.blur();
     const closing = await card.evaluate(async (element) => {
-      const heights = [element.getBoundingClientRect().height];
+      const surface = element.querySelector('.neu-learning-surface')!;
+      const heights = [surface.getBoundingClientRect().height];
       Object.defineProperties(visualViewport!, {
         height: { configurable: true, value: 812 },
         offsetTop: { configurable: true, value: 0 },
@@ -150,7 +155,7 @@ test('Study keeps a two-line prompt readable through repeated keyboard transitio
       const start = performance.now();
       do {
         await new Promise(requestAnimationFrame);
-        heights.push(element.getBoundingClientRect().height);
+        heights.push(surface.getBoundingClientRect().height);
       } while (performance.now() - start < 550);
       return heights;
     });
@@ -163,7 +168,11 @@ test('Study keeps a two-line prompt readable through repeated keyboard transitio
 
 async function waitForFrame(frame: Locator) {
   await frame.evaluate(async (element) => {
-    await Promise.all(element.getAnimations().map((animation) => animation.finished));
+    // The card surface and the frame share the keyboard timeline. Focus
+    // and hover transitions on their children can be interrupted separately.
+    const surface = element.querySelector('.neu-learning-surface');
+    const moves = [...element.getAnimations(), ...(surface?.getAnimations() ?? [])];
+    await Promise.all(moves.map((animation) => animation.finished));
   });
 }
 

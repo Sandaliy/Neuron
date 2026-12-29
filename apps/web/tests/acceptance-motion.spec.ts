@@ -214,17 +214,38 @@ test('security panel entrance has intermediate frames and keeps focus and action
   await expect(page.getByRole('dialog')).toHaveCSS('opacity', '1');
   await expect(page.getByRole('dialog')).toBeFocused();
   await page.getByLabel('Current password', { exact: true }).focus();
-  const clearance = await page.evaluate(() => {
-    Object.defineProperties(window.visualViewport!, {
-      height: { configurable: true, get: () => 476 },
-      offsetTop: { configurable: true, get: () => 40 },
+  const { clearance, bottoms, layouts } = await page
+    .locator('[data-dialog-band]')
+    .evaluate(async (band) => {
+      const viewport = window.visualViewport!;
+      const surface = band.querySelector('.neu-dialog-surface')!;
+      const bottoms = [surface.getBoundingClientRect().bottom];
+      const heights = new Set<number>();
+      Object.defineProperties(viewport, {
+        height: { configurable: true, get: () => 476 },
+        offsetTop: { configurable: true, get: () => 40 },
+      });
+      viewport.dispatchEvent(new Event('resize'));
+      do {
+        await new Promise(requestAnimationFrame);
+        heights.add(band.clientHeight);
+        bottoms.push(surface.getBoundingClientRect().bottom - viewport.offsetTop);
+      } while (band.getAnimations().some((motion) => motion.playState === 'running'));
+      return {
+        clearance: parseFloat(
+          getComputedStyle(document.documentElement).getPropertyValue('--keyboard-accessory'),
+        ),
+        bottoms,
+        layouts: heights.size,
+      };
     });
-    window.visualViewport!.dispatchEvent(new Event('resize'));
-    return parseFloat(
-      getComputedStyle(document.documentElement).getPropertyValue('--keyboard-accessory'),
-    );
-  });
   await expect(page.locator('html')).toHaveAttribute('data-keyboard', 'open');
+  if (clearance) {
+    expect(layouts).toBe(1);
+    expect(new Set(bottoms).size).toBeGreaterThan(2);
+    for (let index = 1; index < bottoms.length; index++)
+      expect(bottoms[index]).toBeLessThanOrEqual(bottoms[index - 1]! + 1);
+  }
   const panel = await page.getByRole('dialog').boundingBox();
   const action = await page
     .getByRole('dialog')
@@ -235,18 +256,40 @@ test('security panel entrance has intermediate frames and keeps focus and action
   await page.getByLabel('New password', { exact: true }).focus();
   await expect(page.getByLabel('New password', { exact: true })).toBeFocused();
   const exit = await page.getByRole('dialog').evaluate(async (panel) => {
+    const scrim = panel.parentElement!.previousElementSibling!;
+    const initial = panel.getBoundingClientRect();
+    const origin = initial.top - window.visualViewport!.offsetTop;
     panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    const opacity: number[] = [];
+    Object.defineProperties(window.visualViewport!, {
+      height: { configurable: true, value: window.innerHeight },
+      offsetTop: { configurable: true, value: 0 },
+    });
+    window.visualViewport!.dispatchEvent(new Event('resize'));
+    const samples: { opacity: number; backdrop: number; widthChange: number; shift: number }[] = [];
     await new Promise<void>((resolve) => {
       function sample() {
         if (!panel.isConnected) return resolve();
-        opacity.push(Number(getComputedStyle(panel).opacity));
+        const rect = panel.getBoundingClientRect();
+        samples.push({
+          opacity: Number(getComputedStyle(panel).opacity),
+          backdrop: scrim.isConnected ? Number(getComputedStyle(scrim).opacity) : 0,
+          widthChange: Math.abs(rect.width - initial.width),
+          shift: Math.abs(rect.top - window.visualViewport!.offsetTop - origin),
+        });
         requestAnimationFrame(sample);
       }
       requestAnimationFrame(sample);
     });
-    return opacity;
+    return samples;
   });
-  expect(exit.some((opacity) => opacity > 0.01 && opacity < 0.99)).toBe(true);
+  expect(exit.some(({ opacity }) => opacity > 0.01 && opacity < 0.99)).toBe(true);
+  expect(exit.some(({ backdrop }) => backdrop > 0.01 && backdrop < 0.99)).toBe(true);
+  for (const frame of exit) {
+    expect(frame.widthChange).toBeLessThan(1);
+    if (frame.opacity > 0.1) {
+      expect(frame.backdrop).toBeGreaterThan(0);
+      expect(frame.shift).toBeLessThan(1);
+    }
+  }
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });

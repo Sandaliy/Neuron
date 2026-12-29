@@ -550,6 +550,51 @@
     display: none;
   }
 
+  /* On iOS the inset shadows are rasterized again as the keyboard moves.
+     Keep the glass border and tint throughout the session, including the
+     dimmed surfaces behind a dialog. Leave focus rings on controls intact. */
+  [data-keyboard-platform='ios'] .neu-session .neu-learning-surface,
+  [data-keyboard-platform='ios'] body:has([data-dialog-band]) [data-g] {
+    box-shadow: none;
+  }
+
+  [data-keyboard-platform='ios'] .neu-session .neu-learning-surface::after,
+  [data-keyboard-platform='ios'] body:has([data-dialog-band]) [data-g]::after {
+    display: none;
+  }
+
+  /* A short viewport can change both edges of a dialog. Resize just its
+     glass surface so the text, controls and caret never stretch. */
+  .neu-dialog-surface {
+    display: none;
+  }
+
+  [data-keyboard-platform='ios'] .neu-dialog[data-g] {
+    background: transparent;
+    border-color: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  [data-keyboard-platform='ios'] .neu-dialog[data-g] > .neu-dialog-surface {
+    display: block;
+    position: absolute;
+    inset: -1px;
+    z-index: 0;
+    pointer-events: none;
+    border: 1px solid var(--border-glass);
+    border-radius: inherit;
+    transform-origin: top;
+    background: var(--surface-floating-solid);
+  }
+
+  [data-keyboard-platform='ios']:not([data-glass='off']) .neu-dialog[data-g] > .neu-dialog-surface {
+    /* Keep background text subdued even when the browser drops the blur. */
+    background: var(--surface-sheet-dense);
+    -webkit-backdrop-filter: blur(var(--g-blur));
+    backdrop-filter: blur(var(--g-blur));
+  }
+
   /*
    * The specular: a short streak on the top rim that travels as content scrolls
    * underneath. It is the only part of the effect that responds to context, it
@@ -882,11 +927,6 @@
     padding-top: calc(var(--safe-top) + var(--u-4));
   }
 
-  /* Offset is a coordinate correction, never part of the animation. */
-  [data-keyboard-platform='ios'] [data-dialog-band][data-state='open'] {
-    transition: height var(--dur-2) var(--ease-inout);
-  }
-
   [data-dialog-band] > * {
     margin: auto;
   }
@@ -894,9 +934,7 @@
   /* Radix Presence sees the portal's direct child. Keep the band around
      for the panel's exit and release its hit area immediately. */
   [data-dialog-band][data-state='closed'] {
-    animation: neu-dialog-band-out var(--dur-3) linear forwards;
-    /* Finish fading at the current height when closing also dismisses the keys. */
-    transition: height 0s var(--dur-3);
+    animation: neu-dialog-band-out var(--dur-2) linear forwards;
     pointer-events: none;
   }
 
@@ -927,11 +965,12 @@
   [data-strength-space] {
     display: none;
   }
-  :is([data-keyboard='open'], [data-keyboard-platform='ios']) [data-strength-space] {
+  :is([data-keyboard='open'], [data-keyboard-platform='ios'], [data-editing-exit])
+    [data-strength-space] {
     display: block;
     height: var(--u-1);
   }
-  :is([data-keyboard='open'], [data-keyboard-platform='ios'])
+  :is([data-keyboard='open'], [data-keyboard-platform='ios'], [data-editing-exit])
     [data-field]:has([data-password-strength])
     > p {
     min-height: 2lh;
@@ -1097,11 +1136,9 @@
 @keyframes neu-panel-out {
   from {
     opacity: 1;
-    transform: none;
   }
   to {
     opacity: 0;
-    transform: translate3d(0, 6px, 0) scale(0.98);
   }
 }
 
@@ -1253,11 +1290,6 @@
   animation: neu-fade var(--dur-3) var(--ease-inout) backwards;
 }
 
-/*
- * A dialog grows into place from slightly below and smaller, on the arrival
- * curve, and leaves in the reveal duration. At 0.99 and 90 ms the old pair
- * was below what an eye notices, so dialogs read as appearing and vanishing.
- */
 @utility neu-panel-in {
   animation: neu-panel-in var(--dur-3) var(--ease-enter) backwards;
 }
@@ -1267,7 +1299,7 @@
 }
 
 @utility neu-panel-out {
-  animation: neu-panel-out var(--dur-3) var(--ease-exit) forwards;
+  animation: neu-panel-out var(--dur-2) ease-out forwards;
 }
 
 @utility neu-reveal {
@@ -1418,7 +1450,8 @@
 }
 
 @utility neu-scrim-out {
-  animation: neu-fade var(--dur-3) var(--ease-exit) reverse forwards;
+  /* Presence needs a different name from the entrance to retain the scrim. */
+  animation: neu-panel-out var(--dur-2) ease-out forwards;
 }
 
 @keyframes neu-menu-in {
@@ -1539,10 +1572,8 @@
     height: var(--editor-height);
   }
 
-  [data-keyboard-platform='ios'] [data-shell-content]:has([data-typing-session]) {
-    transition: height var(--dur-2) var(--ease-inout);
-  }
-  [data-keyboard='closed'] [data-shell-content]:has([data-typing-session]) {
+  html:not([data-keyboard-platform='ios'])[data-keyboard='closed']
+    [data-shell-content]:has([data-typing-session]) {
     transition: height var(--dur-learning) var(--ease-inout);
   }
 
@@ -1554,6 +1585,13 @@
     scroll-padding-block: var(--u-2);
     --learning-space: var(--u-2);
   }
+}
+/* A translated control can extend below its destination while the keyboard rises.
+   Keep the real scroll box on short screens that already need it. */
+[data-dialog-band][data-moving-keys],
+[data-shell-content]:has([data-typing-session][data-moving-keys]),
+.neu-session[data-typing-session][data-moving-keys] {
+  overflow: visible;
 }
 .neu-session .neu-practice-progress {
   /* The persistent header and classification row retain their normal anchors. */

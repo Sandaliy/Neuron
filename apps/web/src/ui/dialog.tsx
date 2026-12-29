@@ -1,10 +1,11 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { VisuallyHidden } from '@radix-ui/react-visually-hidden';
 import { X } from 'lucide-react';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 
 import { useTranslate } from '../i18n/locale';
 import { NAVIGATION_EVENT } from '../lib/interactions';
+import { setDialogExit } from '../lib/keyboard-motion';
 import { motionIsReduced } from '../preferences/motion';
 
 import type { ReactNode } from 'react';
@@ -48,6 +49,11 @@ export function Dialog({
       });
     }
   }, []);
+
+  useLayoutEffect(() => {
+    const band = content.current?.parentElement;
+    if (band) setDialogExit(band, !open);
+  }, [open]);
 
   useEffect(() => {
     if (!open || !dismissable || !onOpenChange) return;
@@ -132,6 +138,7 @@ export function Dialog({
               'data-[state=open]:neu-panel-in data-[state=closed]:neu-panel-out',
             ].join(' ')}
           >
+            <div aria-hidden="true" className="neu-dialog-surface" />
             <div className="shrink-0 pr-44">
               <RadixDialog.Title className="font-display text-20 tracking-snug text-primary">
                 {title}
@@ -213,7 +220,11 @@ export function DialogBody({
  * whatever the body is scrolled to.
  */
 export function DialogFooter({ children }: { readonly children: ReactNode }) {
-  return <div className="mt-16 flex shrink-0 flex-col gap-12">{children}</div>;
+  return (
+    <div data-dialog-footer="" className="mt-16 flex shrink-0 flex-col gap-12">
+      {children}
+    </div>
+  );
 }
 
 /**
