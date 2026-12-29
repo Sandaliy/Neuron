@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowUp,
   FolderInput,
+  FolderPlus,
   Folder,
   ChevronRight,
   Pencil,
@@ -165,7 +166,7 @@ export function LibraryScreen() {
                     })
                   }
                 >
-                  <Folder size={16} aria-hidden="true" />
+                  <FolderPlus size={18} strokeWidth={1.5} aria-hidden="true" />
                   <span className="sr-only sm:not-sr-only">{t('library.newFolder')}</span>
                 </Button>
 

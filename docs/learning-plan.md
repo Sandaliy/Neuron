@@ -1,7 +1,10 @@
 # Learning plan and progress
 
 Open Learning plan from Settings or Progress. Select a day in the Monday-first week to edit its
-minutes. A changed value can also be applied to the other weekdays or both weekend days.
+minutes. The weekly total sums the seven base budgets before carryover. When the days in a
+group differ, apply the selected value to Monday through Friday or to both weekend days.
+Save keeps the selected day. Leaving with unsaved edits asks whether to discard them.
+
 Unused time from the preceding seven study days can add at most one base day's budget to today. Shared time is
 the default and follows the existing Study behavior, including inherited settings for an explicitly
 scoped Folder or Deck. An account can also reserve percentages of its daily minutes for individual
@@ -34,7 +37,8 @@ Open Progress from Today. The report covers today and the last 30 study days, in
 under the account timezone and study-day cutoff. It reads one synchronized snapshot. Device-only
 answers appear after delivery. Practice uses no Reviews and contributes no time here.
 
-- The Monday-first activity calendar marks study days with at least one retained answer.
+- The 30-day chart counts all retained answers per study day, including first answers.
+  Review details includes a Monday-first calendar that marks days with at least one answer.
 - Minutes add up recorded answer durations. Older answers without a duration still count as answers.
 - Reviews count answers after the first answer to a Card. Cards started counts answers recorded
   while a Card was new, including after Restart learning. Undo removes its target from the measures.

@@ -550,6 +550,23 @@
     display: none;
   }
 
+  /* WebKit repaints the inset shadows on every frame of a Study setup
+     resize. Keep the rim on the moving card and the floating bar. */
+  [data-keyboard-platform='ios'][data-gscope='all']:not([data-glass='off'])
+    [data-today-view]
+    > [data-g='card'] {
+    box-shadow: var(--glass-rim);
+  }
+
+  [data-keyboard-platform='ios']:not([data-glass='off']) [data-g='tabbar'] {
+    box-shadow: var(--elev-3), var(--glass-rim);
+  }
+
+  [data-keyboard-platform='ios'][data-gscope='all'] [data-today-view] > [data-g='card']::after,
+  [data-keyboard-platform='ios'] [data-g='tabbar']::after {
+    display: none;
+  }
+
   /* On iOS the inset shadows are rasterized again as the keyboard moves.
      Keep the glass border and tint throughout the session, including the
      dimmed surfaces behind a dialog. Leave focus rings on controls intact. */

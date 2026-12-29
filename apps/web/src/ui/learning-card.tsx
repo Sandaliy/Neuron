@@ -153,11 +153,9 @@ export function LearningCard({
       <div
         ref={readingRef}
         key={`reading:${identity ?? ''}`}
-        className={`neu-learning-reading relative min-h-0 flex-1 overflow-y-auto py-16 ${answerFocused && revealed ? 'flex flex-col' : 'grid grid-rows-2'}`}
+        className="neu-learning-reading relative flex min-h-0 flex-1 flex-col overflow-y-auto py-16"
       >
-        <div
-          className={`flex flex-col text-primary ${answerFocused && revealed ? 'my-auto' : 'justify-center'} ${answer ? '' : 'row-span-2'}`}
-        >
+        <div className="my-auto shrink-0 text-primary">
           <div ref={promptRef} className="neu-learning-prompt">
             {answerFocused && revealed ? (
               <div className="neu-answer-focused">{answer}</div>
@@ -165,16 +163,16 @@ export function LearningCard({
               prompt
             )}
           </div>
+          {answer && !answerFocused && (
+            <div className="relative mt-24 pt-24 text-primary">
+              <div
+                aria-hidden="true"
+                className="neu-answer-divider absolute inset-x-0 top-0 h-px bg-strong"
+              />
+              <div className="neu-learning-answer">{answer}</div>
+            </div>
+          )}
         </div>
-        {answer && !answerFocused && (
-          <div className="relative pt-24 text-primary">
-            <div
-              aria-hidden="true"
-              className="neu-answer-divider absolute inset-x-0 top-0 h-px bg-strong"
-            />
-            <div className="neu-learning-answer">{answer}</div>
-          </div>
-        )}
       </div>
       {response}
     </div>

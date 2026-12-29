@@ -370,13 +370,14 @@ function Editor({
     .map((tag) => tag.trim())
     .filter((tag) => tag !== '');
 
+  const filled = filledPaths(fields);
   const sections = editorFields({
     noteType,
     ...(typeof fields['partOfSpeech'] === 'string'
       ? { partOfSpeech: fields['partOfSpeech'] as PartOfSpeech }
       : {}),
     ...(settings.targetLanguage === undefined ? {} : { targetLanguage: settings.targetLanguage }),
-    filled: new Set([...filledPaths(fields), ...retainedGrammar]),
+    filled: new Set([...filled, ...retainedGrammar]),
   });
 
   /**
@@ -1018,6 +1019,36 @@ function Editor({
           ))}
 
         {sections.map((section) => {
+          const inputs = section.fields.map((field) => (
+            <div
+              key={field.path}
+              className={
+                section.name === 'grammar' && field.kind === 'multiline'
+                  ? 'col-span-full min-w-0'
+                  : 'min-w-0'
+              }
+            >
+              <NoteField
+                field={field}
+                value={readField(fields, field.path)}
+                onChange={(value) => {
+                  if (field.path.startsWith('grammar.'))
+                    setRetainedGrammar((paths) => new Set([...paths, field.path]));
+                  edit(writeField(fields, field.path, value));
+                }}
+              />
+            </div>
+          ));
+          const details =
+            !note && section.name === 'main'
+              ? section.fields.findIndex((field) => field.path === 'reading')
+              : -1;
+          const hasDetails = section.fields
+            .slice(Math.max(0, details))
+            .some((field) => filled.has(field.path));
+          const detail = hasDetails ? (
+            <span className="text-12 text-secondary">{t('note.grammarStored')}</span>
+          ) : undefined;
           const content = (
             <div
               id={section.name === 'grammar' ? 'note-grammar' : undefined}
@@ -1064,27 +1095,20 @@ function Editor({
                   )}
                 </div>
               )}
-              {section.fields.map((field) => (
-                <div
-                  key={field.path}
-                  className={
-                    section.name === 'grammar' && field.kind === 'multiline'
-                      ? 'col-span-full min-w-0'
-                      : 'min-w-0'
-                  }
-                >
-                  <NoteField
-                    key={field.path}
-                    field={field}
-                    value={readField(fields, field.path)}
-                    onChange={(value) => {
-                      if (field.path.startsWith('grammar.'))
-                        setRetainedGrammar((paths) => new Set([...paths, field.path]));
-                      edit(writeField(fields, field.path, value));
-                    }}
-                  />
-                </div>
-              ))}
+              {details < 0 ? (
+                inputs
+              ) : (
+                <>
+                  {inputs.slice(0, details)}
+                  <Disclosure
+                    title={t('note.section.context')}
+                    detail={detail}
+                    defaultOpen={hasDetails}
+                  >
+                    <div className="flex flex-col gap-16">{inputs.slice(details)}</div>
+                  </Disclosure>
+                </>
+              )}
             </div>
           );
           return (
@@ -1092,22 +1116,32 @@ function Editor({
               key={section.name}
               disabled={(!!conversion || !note) && save === 'saving'}
               className={
-                section.name === 'grammar'
+                section.name === 'grammar' && note
                   ? 'flex min-w-0 flex-col rounded-12 border border-subtle bg-sunken p-12'
-                  : 'flex min-w-0 flex-col gap-16'
+                  : !note && section.name !== 'main'
+                    ? '-mt-16 flex min-w-0 flex-col border-t border-subtle pt-4'
+                    : 'flex min-w-0 flex-col gap-16'
               }
             >
               {section.name === 'grammar' ? (
                 <Disclosure
                   title={t('note.section.grammar')}
                   detail={
-                    [...filledPaths(fields)].some((path) => path.startsWith('grammar.')) ? (
+                    [...filled].some((path) => path.startsWith('grammar.')) ? (
                       <span className="text-12 text-secondary">{t('note.grammarStored')}</span>
                     ) : undefined
                   }
                   open={grammarOpen}
                   onOpenChange={setGrammarOpen}
                   reveal="progressive"
+                >
+                  {content}
+                </Disclosure>
+              ) : !note && section.name === 'extra' ? (
+                <Disclosure
+                  title={t('note.section.extra')}
+                  detail={detail}
+                  defaultOpen={hasDetails}
                 >
                   {content}
                 </Disclosure>

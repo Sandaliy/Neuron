@@ -1,4 +1,5 @@
 import { Outlet, useLinkProps, useRouter, useRouterState } from '@tanstack/react-router';
+import { CalendarDays, Library, Settings } from 'lucide-react';
 import { Suspense, useEffect, useState } from 'react';
 
 import type { MessageKey } from '@neuron/shared';
@@ -9,20 +10,22 @@ import { SkeletonRows } from '../ui/states';
 
 import { OfflineStatus } from './offline-status';
 
+import type { LucideIcon } from 'lucide-react';
 import type { CSSProperties } from 'react';
 
 /** Native fixed positioning follows Safari's toolbar. Viewport measurements
  * are reserved for keyboard-aware dialogs and feedback. */
-const TABS: readonly { to: '/' | '/library' | '/settings'; label: MessageKey }[] = [
-  { to: '/', label: 'nav.today' },
-  { to: '/library', label: 'nav.library' },
-  { to: '/settings', label: 'nav.settings' },
-];
+const TABS: readonly { to: '/' | '/library' | '/settings'; label: MessageKey; icon: LucideIcon }[] =
+  [
+    { to: '/', label: 'nav.today', icon: CalendarDays },
+    { to: '/library', label: 'nav.library', icon: Library },
+    { to: '/settings', label: 'nav.settings', icon: Settings },
+  ];
 
 /** The tab an address belongs to, read from the address alone. */
 function tabOf(pathname: string): number {
-  if (pathname === '/') return 0;
-  if (pathname === '/settings') return 2;
+  if (pathname === '/' || pathname === '/progress') return 0;
+  if (pathname === '/settings' || pathname.startsWith('/settings/')) return 2;
   return /^\/(library|notes|import)(\/|$)/.test(pathname) ? 1 : -1;
 }
 
@@ -161,7 +164,13 @@ export function Shell() {
         <OfflineStatus />
 
         {TABS.map((tab, index) => (
-          <TabLink key={tab.to} to={tab.to} active={index === current} label={t(tab.label)} />
+          <TabLink
+            key={tab.to}
+            to={tab.to}
+            active={index === current}
+            icon={tab.icon}
+            label={t(tab.label)}
+          />
         ))}
 
         <Sheen />
@@ -173,10 +182,12 @@ export function Shell() {
 function TabLink({
   to,
   active,
+  icon: Icon,
   label,
 }: {
   readonly to: '/' | '/library' | '/settings';
   readonly active: boolean;
+  readonly icon: LucideIcon;
   readonly label: string;
 }) {
   const props = useLinkProps({ to });
@@ -189,11 +200,17 @@ function TabLink({
       aria-current={active ? 'page' : undefined}
       data-status={active ? 'active' : undefined}
       className={[
-        'relative z-10 flex min-h-44 flex-1 items-center justify-center rounded-12 px-8',
+        'relative z-10 flex min-h-44 min-w-0 flex-1 items-center justify-center gap-8 rounded-12 px-4 max-[359px]:gap-4',
         'text-13 text-primary',
         active ? 'font-semibold' : 'font-normal',
       ].join(' ')}
     >
+      <Icon
+        aria-hidden="true"
+        size={16}
+        strokeWidth={1.75}
+        className="shrink-0 max-[319px]:hidden"
+      />
       {label}
     </a>
   );

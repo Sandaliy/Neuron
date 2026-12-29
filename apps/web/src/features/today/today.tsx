@@ -1,6 +1,13 @@
 import { keepPreviousData, useIsMutating, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { ChevronDown, SlidersHorizontal } from 'lucide-react';
+import {
+  ChartNoAxesColumn,
+  ChevronDown,
+  ChevronRight,
+  Clock,
+  Layers,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { DEFAULT_ANSWER_SECONDS, dayIndexOf } from '@neuron/core';
@@ -19,7 +26,7 @@ import { useReturnScroll } from '../../lib/return-scroll';
 import { requireDeliveredReviews, retryReviews, reviewEvents } from '../../lib/review-outbox';
 import { awaitInitialPlan, confirmedInitialPlan } from '../../lib/study-plan';
 import { Button } from '../../ui/button';
-import { Card, GroupLabel } from '../../ui/card';
+import { Card, GroupLabel, RowGroup } from '../../ui/card';
 import { Checkbox } from '../../ui/checkbox';
 import { Dialog, DialogBody } from '../../ui/dialog';
 import { Disclosure } from '../../ui/disclosure';
@@ -125,18 +132,21 @@ export function TodayScreen() {
     );
   return (
     <section data-screen="" className="flex flex-col gap-24">
-      <header className="flex flex-col gap-4">
-        <time className="text-12 text-secondary" dateTime={new Date().toISOString()}>
-          {new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(
-            new Date(),
-          )}
-        </time>
-        <div className="flex items-center justify-between gap-12">
-          <h1 className="text-32 tracking-tight text-primary">{t('today.title')}</h1>
-          <Button variant="text" onClick={() => void navigate({ to: '/progress' })}>
-            {t('progress.title')}
-          </Button>
+      <header className="flex items-center justify-between gap-12">
+        <div className="flex flex-col gap-4">
+          <h1 className="font-display text-32 tracking-tight text-primary">{t('today.title')}</h1>
+          <time className="text-14 text-secondary" dateTime={new Date().toISOString()}>
+            {new Intl.DateTimeFormat('en', {
+              weekday: 'long',
+              month: 'long',
+              day: 'numeric',
+            }).format(new Date())}
+          </time>
         </div>
+        <Button variant="text" onClick={() => void navigate({ to: '/progress' })}>
+          <ChartNoAxesColumn size={18} aria-hidden="true" />
+          {t('progress.title')}
+        </Button>
       </header>
       {decks.isPending && <Skeleton className="h-56 w-full" />}
       {decks.error && !decks.data && (
@@ -474,20 +484,21 @@ function Waiting({
       }
       open={expanded}
       onOpenChange={setSetupOpen}
-      className="neu-study-setup border-t border-subtle pt-12"
+      className="neu-study-setup border-t border-subtle pt-8"
       detail={
-        !expanded &&
         language && (
-          <span className="flex min-w-0 items-center gap-8 text-13 text-secondary">
-            <span aria-hidden="true" className="size-4 shrink-0 rounded-full bg-fill-accent" />
-            {language ? t(`lang.${language}`) : t('study.unspecifiedLanguage')}
+          <span
+            className={`min-w-0 truncate text-14 text-secondary transition-opacity dur-screen ${expanded ? 'opacity-0' : ''}`}
+            aria-hidden={expanded}
+          >
+            {t(`lang.${language}`)}
           </span>
         )
       }
     >
       <div className="flex flex-col gap-12">
         {languages.length > 1 && (
-          <label className="flex items-center justify-between gap-12 text-13 text-secondary">
+          <label className="flex items-center justify-between gap-8 text-14 text-secondary [&>span]:w-1/2 [&>span]:min-w-0">
             {t('study.language')}
             <Select
               value={language ?? ''}
@@ -507,7 +518,7 @@ function Waiting({
           </label>
         )}
         <div className="flex items-center justify-between gap-12">
-          <span className="text-13 text-secondary">{t('study.scope')}</span>
+          <span className="text-14 text-secondary">{t('study.scope')}</span>
           <Button variant="text" className="min-w-0 px-8" onClick={() => setScopeOpen(true)}>
             <span className="truncate">{scopeLabel}</span>
             <ChevronDown size={14} aria-hidden="true" />
@@ -631,7 +642,7 @@ function Waiting({
     });
   return (
     <div data-today-view="" className="flex flex-col gap-24">
-      <Card className="flex flex-col gap-24">
+      <Card className="flex flex-col gap-16">
         {selected.length === 0 ? (
           <>
             <h2 className="text-24 text-primary">{t('study.noDecks')}</h2>
@@ -689,15 +700,16 @@ function Waiting({
             </Button>
           </>
         ) : (
-          <>
-            <div className="flex items-end justify-between gap-16">
+          <div className="flex min-h-96 flex-col justify-center gap-12">
+            <div className="flex flex-wrap items-end justify-between gap-8">
               <div className="flex items-baseline gap-12">
                 <span data-numeric="" className="text-56 leading-none tracking-tight text-primary">
                   {result.cards.length}
                 </span>
                 <span className="text-17 text-secondary">{t('today.ready')}</span>
               </div>
-              <span className="pb-4 text-13 text-secondary">
+              <span className="flex items-center gap-8 pb-4 text-14 text-secondary">
+                <Clock size={16} strokeWidth={1.5} aria-hidden="true" />
                 {updating
                   ? waitingLabel
                   : t('today.estimate', {
@@ -705,13 +717,14 @@ function Waiting({
                     })}
               </span>
             </div>
-            <div className="flex gap-32 text-13 text-secondary">
+            <div className="flex items-center gap-12 text-14 text-secondary">
               <span>
                 <span data-numeric="" className="mr-4 text-15 text-primary">
                   {result.reviewCount}
                 </span>
                 {t('study.reviewsMetric')}
               </span>
+              <span className="h-12 w-px bg-strong" aria-hidden="true" />
               <span>
                 <span data-numeric="" className="mr-4 text-15 text-primary">
                   {result.newCount}
@@ -719,7 +732,7 @@ function Waiting({
                 {t('study.newMetric')}
               </span>
             </div>
-          </>
+          </div>
         )}
         {result?.offlineStudy?.limit && (
           <p role="status" className="text-13 text-secondary">
@@ -795,11 +808,23 @@ function Waiting({
       {selected.length > 0 && waiting.length > 0 && (
         <div className="flex flex-col gap-12">
           <GroupLabel>{t(scope === undefined ? 'study.scopeDefault' : 'study.scope')}</GroupLabel>
-          <div className="flex flex-col gap-8">
+          <RowGroup>
             {waiting.map((deck) => (
               <Row
                 key={deck.id}
-                title={deck.name}
+                standalone={false}
+                leading={
+                  <Layers
+                    size={18}
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                    className="shrink-0 text-secondary"
+                  />
+                }
+                trailing={
+                  <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-secondary" />
+                }
+                title={<span className="break-words text-15 font-semibold">{deck.name}</span>}
                 onClick={() => void navigate({ to: '/notes', search: { deckId: deck.id } })}
                 subtitle={
                   reconciling ? (
@@ -819,7 +844,7 @@ function Waiting({
                 }
               />
             ))}
-          </div>
+          </RowGroup>
         </div>
       )}
       <StudyScope

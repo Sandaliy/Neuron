@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { SlidersHorizontal } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 
 import { reconcilePractice } from '@neuron/shared';
@@ -124,10 +125,11 @@ export function PracticeEntry({
         />
       ) : undefined}
       {(busy || canConfigure) && (
-        <div className="flex flex-wrap gap-8 [&>button]:min-h-48 [&>button]:flex-1 [&>button]:basis-[8rem] [&>button]:px-8">
+        <div className="flex gap-8 [&>button]:min-h-48 [&>button]:px-8">
           {(busy || canResume) && (
             <Button
-              variant="primary"
+              variant="quiet"
+              className="min-w-0 flex-1 [&>span]:text-primary"
               busy={busy}
               disabled={!available || busy || !!summary.error}
               onClick={() => onOpen('resume')}
@@ -137,10 +139,15 @@ export function PracticeEntry({
           )}
           <Button
             variant="quiet"
+            className="min-w-48"
+            title={t('practice.settings')}
             disabled={!available || busy || !!summary.error}
             onClick={() => onOpen('setup')}
           >
-            {t('practice.settings')}
+            <SlidersHorizontal size={18} strokeWidth={1.5} aria-hidden="true" />
+            <span className={busy || canResume ? 'sr-only sm:not-sr-only' : ''}>
+              {t('practice.settings')}
+            </span>
           </Button>
         </div>
       )}

@@ -260,9 +260,9 @@ export function editorFields(context: FieldContext): EditorSection[] {
       name: 'main',
       fields: [
         require(text('term', 'note.field.term')),
+        require(text('translation', 'note.field.translation')),
         choice('partOfSpeech', 'note.field.partOfSpeech', PART_OF_SPEECH_OPTIONS),
         reading,
-        require(text('translation', 'note.field.translation')),
         multiline('definition', 'note.field.definition'),
         withHint(multiline('example', 'note.field.example'), 'note.hint.example'),
         multiline('exampleTranslation', 'note.field.exampleTranslation'),

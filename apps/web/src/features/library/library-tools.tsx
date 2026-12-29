@@ -35,7 +35,7 @@ export function LibraryTools({ deletedAvailable }: { readonly deletedAvailable: 
         />
         <span className="truncate">{t('search.library')}</span>
       </button>
-      <div className="grid grid-cols-2 gap-8 sm:grid-cols-4 [&_button]:w-full [&_button]:justify-start [&_button]:px-12">
+      <div className="grid grid-cols-2 gap-8 sm:grid-cols-4 [&_button]:w-full [&_button]:justify-start [&_button]:px-12 max-[359px]:[&_button]:px-8 max-[359px]:[&_button]:text-13">
         <Button
           variant="quiet"
           onClick={() => void navigate({ to: '/notes', search: { recent: 'added' } })}

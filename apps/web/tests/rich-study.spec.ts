@@ -750,7 +750,8 @@ for (const reduced of [false, true])
     expect(reviews).toEqual([]);
     await expect(page.getByText('Sorgfalt', { exact: true })).toBeVisible();
     const after = await surface.boundingBox();
-    expect(after!.height).toBeLessThan(before!.height);
+    // With no keyboard occlusion, replacing Show answer with ratings keeps the card in place.
+    expect(after).toEqual(before);
     expect(
       await page.locator('body').evaluate((body) => body.scrollWidth <= window.innerWidth),
     ).toBe(true);

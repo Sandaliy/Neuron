@@ -83,7 +83,9 @@ test('Content checks retains the scroll budget and bounded downloaded reads over
     await startInteractionMetrics(page);
     const started = Date.now();
     await page.evaluate(() => dispatchEvent(new Event('offline')));
-    await expect(page.getByText(/^Complete downloaded collection/)).toBeVisible();
+    await expect(
+      page.getByText('Offline results from this device.', { exact: true }),
+    ).toBeVisible();
     await expect(page.getByText('Shown: 100 of 4125', { exact: true })).toBeVisible();
     const offlineMs = Date.now() - started;
     const metrics = await readInteractionMetrics(page);

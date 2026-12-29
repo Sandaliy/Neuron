@@ -56,12 +56,14 @@ export function PageHeader({
   readonly children?: ReactNode;
 }) {
   const group = actions ? (
-    <div className="ml-auto flex shrink-0 items-center gap-4 [&>button]:px-8 [&>button]:py-8 [&>fieldset>button]:px-8 [&>fieldset>button]:py-8">
+    <div className="ml-auto flex shrink-0 items-center gap-8 [&_button]:min-w-44 [&_button]:px-8 [&_button]:py-8">
       {actions}
     </div>
   ) : undefined;
   const heading = (
-    <h1 className="min-w-0 break-words font-display text-24 tracking-tight text-primary">
+    <h1
+      className={`min-w-0 break-words font-display tracking-tight text-primary ${back ? 'text-24' : 'text-32'}`}
+    >
       {title}
     </h1>
   );

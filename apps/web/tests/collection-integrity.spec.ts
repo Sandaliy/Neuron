@@ -8,7 +8,7 @@ import {
   usePreferences as setPreferences,
 } from './fixtures';
 
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 const leaf = {
   id: 'leaf',
@@ -388,13 +388,26 @@ for (const storedLocale of ['en', 'ru'] as const)
         name: locale === 'en' ? 'List' : 'Список',
         exact: true,
       });
-      await expect(list).toHaveAttribute('aria-pressed', 'true');
-      await expect(list).toHaveClass(/bg-selected/);
-      await page.getByRole('button', { name: 'JSON', exact: true }).click();
-      await expect(page.getByRole('button', { name: 'JSON', exact: true })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      );
+      const highlight = page
+        .getByRole('group')
+        .filter({ has: list })
+        .locator('[data-slot="segmented-thumb"]');
+      async function expectSelected(button: Locator) {
+        await expect(button).toHaveAttribute('aria-pressed', 'true');
+        await expect(highlight).toBeVisible();
+        await expect(highlight).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+        await expect(async () => {
+          const [mark, target] = await Promise.all([highlight.boundingBox(), button.boundingBox()]);
+          for (const key of ['x', 'y', 'width', 'height'] as const) {
+            expect(mark?.[key]).toBeCloseTo(target![key], 0);
+          }
+        }).toPass({ timeout: 5000 });
+      }
+      await expectSelected(list);
+      const json = page.getByRole('button', { name: 'JSON', exact: true });
+      await json.click();
+      await expectSelected(json);
+      await expect(list).toHaveAttribute('aria-pressed', 'false');
       const input = page.locator('textarea').first();
       await input.fill('Keep my pasted material');
       await page

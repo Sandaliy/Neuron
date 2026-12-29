@@ -6,6 +6,7 @@ import type { Messages } from './en.js';
  * Maintained alongside English; the shared catalogue supplies a fallback.
  */
 export const ru = {
+  'note.section.context': 'Чтение, определение и примеры',
   'settings.updates': 'Обновления приложения',
   'offline.checkUpdate': 'Проверить обновления',
   'offline.updateFailed': 'Не удалось проверить обновления. Проверь подключение.',
@@ -13,7 +14,7 @@ export const ru = {
   'progress.daysActive': 'Занятия в {count} из 30 дней',
   'progress.calendarDay': '{date} · ответов: {count}',
   'progress.reviewDetails': 'О повторениях',
-  'progress.reviewCount': 'Повторений: {count}',
+  'progress.answersByDay': 'Ответы по дням',
   'progress.estimated': 'На повторения',
   'progress.leftInPlan': 'Остаток плана',
   'progress.forecastToday': 'Сегодня, {date} · около {review} мин · в плане осталось {plan} мин',
@@ -24,6 +25,11 @@ export const ru = {
   'progress.noForecast': 'В ближайшие семь дней повторений не ожидается.',
   'progress.activity': 'Учебная активность',
   'plan.applyWeekdays': 'Применить ко всем будням',
+  'plan.sameWeekdays': 'Одинаково во все будни',
+  'plan.sameWeekend': 'Одинаково в оба выходных',
+  'plan.weekTotal': '{minutes} мин в неделю',
+  'plan.invalidTime': '{day} · введи целое число от 0 до 1440.',
+  'plan.invalidShare': 'Введи целые проценты от 0 до 100.',
   'plan.applyWeekend': 'Применить к обоим выходным',
   'plan.dayMinutes': '{day}, минуты',
   'plan.dayAllocation': '{day} · {minutes} мин',

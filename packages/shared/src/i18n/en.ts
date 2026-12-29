@@ -9,7 +9,7 @@ export const en = {
   'progress.daysActive': '{count} of 30 days studied',
   'progress.calendarDay': '{date} · {count} answers',
   'progress.reviewDetails': 'Review details',
-  'progress.reviewCount': '{count} reviews',
+  'progress.answersByDay': 'Answers by day',
   'progress.estimated': 'Estimated review',
   'progress.leftInPlan': 'Left in plan',
   'progress.forecastToday': 'Today, {date} · estimated {review} min · {plan} min left in the plan',
@@ -20,6 +20,11 @@ export const en = {
   'progress.noForecast': 'No reviews expected over the next seven days.',
   'progress.activity': 'Study activity',
   'plan.applyWeekdays': 'Apply to Monday–Friday',
+  'plan.sameWeekdays': 'Same time Monday–Friday',
+  'plan.sameWeekend': 'Same time both weekend days',
+  'plan.weekTotal': '{minutes} min/week',
+  'plan.invalidTime': '{day} needs a whole number from 0 to 1440.',
+  'plan.invalidShare': 'Enter whole percentages from 0 to 100.',
   'plan.applyWeekend': 'Apply to both weekend days',
   'plan.dayMinutes': '{day}, minutes',
   'plan.dayAllocation': '{day} · {minutes} min',
@@ -1399,6 +1404,7 @@ export const en = {
 
   'note.section.grammar': 'Grammar',
   'note.section.extra': 'Extra',
+  'note.section.context': 'Reading, definition and examples',
 
   'note.pos.noun': 'Noun',
   'note.pos.verb': 'Verb',

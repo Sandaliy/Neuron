@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import { CalendarDays } from 'lucide-react';
 import { useState } from 'react';
 
 import { progressGroupSchema, progressSchema } from '@neuron/shared';
@@ -11,11 +12,13 @@ import { describe, request } from '../../lib/api';
 import { useCapabilities } from '../../lib/capabilities';
 import { Button } from '../../ui/button';
 import { Card } from '../../ui/card';
-import { Disclosure } from '../../ui/disclosure';
+import { Disclosure, Fold } from '../../ui/disclosure';
 import { BackLink, PageHeader } from '../../ui/page-header';
 import { Segmented } from '../../ui/segmented';
 import { Select } from '../../ui/select';
 import { EmptyState, ErrorState, SkeletonRows } from '../../ui/states';
+
+import { DayHighlight } from './day-highlight';
 
 import type { Translate } from '../../i18n/locale';
 
@@ -61,6 +64,7 @@ export function ProgressScreen() {
               void navigate({ to: '/settings/learning-plan', search: { from: 'progress' } })
             }
           >
+            <CalendarDays size={16} strokeWidth={1.5} aria-hidden="true" />
             {t('progress.planLink')}
           </Button>
         }
@@ -79,7 +83,7 @@ export function ProgressScreen() {
         <>
           <section aria-labelledby="progress-activity" className="flex flex-col gap-12">
             <div className="flex flex-wrap items-center justify-between gap-8">
-              <h2 id="progress-activity" className="text-20 font-medium text-primary">
+              <h2 id="progress-activity" className="text-20 font-semibold text-primary">
                 {t('progress.activity')}
               </h2>
               <div className="min-w-[9rem]">
@@ -101,13 +105,14 @@ export function ProgressScreen() {
                   ? dates.formatRange(new Date(data.since), new Date(data.through))
                   : dates.format(new Date(data.through))
               }
-              days={period === 'month' ? data.days : undefined}
+              days={data.days}
+              month={period === 'month'}
             />
           </section>
           <Workload data={data} />
           <section className="flex min-w-0 flex-col gap-12" aria-labelledby="progress-breakdown">
             <div className="flex flex-wrap items-center justify-between gap-8">
-              <h2 id="progress-breakdown" className="text-20 text-primary">
+              <h2 id="progress-breakdown" className="text-20 font-semibold text-primary">
                 {t('progress.breakdown')}
               </h2>
               <Select
@@ -129,9 +134,12 @@ export function ProgressScreen() {
             {progress.isPlaceholderData ? (
               <SkeletonRows />
             ) : data.breakdown.length ? (
-              <ul className="divide-y divide-subtle border-y border-subtle">
+              <ul
+                data-g="card"
+                className="neu-reveal divide-y divide-subtle rounded-24 border px-20 py-4"
+              >
                 {data.breakdown.map((row) => (
-                  <li key={row.key} className="flex flex-col gap-8 py-12">
+                  <li key={row.key} className="flex flex-col gap-12 py-16">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-12 gap-y-4">
                       <span className="min-w-0 break-words text-15 font-medium text-primary">
                         {groupLabel(group, row, t)}
@@ -146,11 +154,11 @@ export function ProgressScreen() {
                     {row.activeCards > 0 && (
                       <span
                         aria-hidden="true"
-                        className="h-4 w-full overflow-hidden rounded-full bg-sunken"
+                        className="h-4 w-full overflow-hidden rounded-full bg-strong"
                       >
                         <span
-                          className="block h-full bg-fill-accent"
-                          style={{ width: `${(100 * row.startedCards) / row.activeCards}%` }}
+                          className="block h-full origin-left rounded-full bg-accent transition-transform dur-screen"
+                          style={{ transform: `scaleX(${row.startedCards / row.activeCards})` }}
                         />
                       </span>
                     )}
@@ -194,10 +202,12 @@ function Activity({
   dates,
   stats,
   days,
+  month,
 }: {
   dates: string;
   stats: StudyActivity;
   days: Progress['days'];
+  month: boolean;
 }) {
   const t = useTranslate();
   const minutes = useMinutes();
@@ -210,22 +220,38 @@ function Activity({
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-baseline justify-between gap-x-12 gap-y-4">
-            <p className="text-15 text-secondary">{dates}</p>
-            {days && (
-              <p className="text-15 font-medium text-accent">
-                {t('progress.daysActive', { count: days.filter((day) => day.answers > 0).length })}
-              </p>
-            )}
-          </div>
-          {days && <ActivityCalendar days={days} />}
-          <dl className="grid grid-cols-2 gap-16 border-t border-subtle pt-12">
+          <dl key={dates} className="neu-fade-in grid grid-cols-[1.2fr_1fr_1fr] gap-8">
             <Metric label={t('progress.studyTime')} value={minutes(stats.minutes)} />
+            <Metric
+              label={t('progress.reviews')}
+              value={minutes(stats.answers - stats.introduced)}
+            />
             <Metric label={t('progress.introduced')} value={minutes(stats.introduced)} />
           </dl>
-          <Disclosure quiet title={t('progress.reviewDetails')} className="border-t border-subtle">
+          {days && (
+            <Fold open={month}>
+              <div className="mb-8 flex justify-between gap-8 text-13 text-secondary">
+                <span>{t('progress.answersByDay')}</span>
+                <span>{dates}</span>
+              </div>
+              <ActivityBars days={days} />
+            </Fold>
+          )}
+          <div className="flex flex-wrap items-baseline justify-between gap-x-12 gap-y-4 text-14 text-secondary">
+            {month && days ? (
+              <p className="text-accent">
+                {t('progress.daysActive', { count: days.filter((day) => day.answers > 0).length })}
+              </p>
+            ) : (
+              <p>{dates}</p>
+            )}
+          </div>
+          <Disclosure
+            quiet
+            title={t('progress.reviewDetails')}
+            className="-mb-8 border-t border-subtle"
+          >
             <div className="flex flex-col gap-8 pb-8 text-15 text-secondary">
-              <p>{t('progress.reviewCount', { count: stats.answers - stats.introduced })}</p>
               <p>
                 {stats.recallAttempts >= minimumAttempts
                   ? t('progress.retentionRate', {
@@ -236,11 +262,34 @@ function Activity({
                   : t('progress.retentionSample', { count: stats.recallAttempts })}
               </p>
               {stats.answers > stats.timed && <p>{t('progress.missingTime')}</p>}
+              {month && days && <ActivityCalendar days={days} />}
             </div>
           </Disclosure>
         </>
       )}
     </Card>
+  );
+}
+
+function ActivityBars({ days }: { days: NonNullable<Progress['days']> }) {
+  const t = useTranslate();
+  const { locale } = useLocale();
+  const date = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const peak = Math.max(1, ...days.map(({ answers }) => answers));
+  return (
+    <div role="img" aria-label={t('progress.answersByDay')} className="flex h-56 items-end gap-4">
+      {days.map((day) => (
+        <span
+          key={day.date}
+          title={t('progress.calendarDay', {
+            date: date.format(new Date(day.date)),
+            count: day.answers,
+          })}
+          className={`min-h-4 flex-1 rounded-full ${day.answers ? 'bg-accent' : 'bg-strong'}`}
+          style={{ height: `${(day.answers / peak) * 100}%` }}
+        />
+      ))}
+    </div>
   );
 }
 
@@ -284,8 +333,10 @@ function ActivityCalendar({ days }: { days: NonNullable<Progress['days']> }) {
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <dt className="order-2 text-15 text-secondary">{label}</dt>
-      <dd className="text-32 font-medium text-primary tabular-nums">{value}</dd>
+      <dt className="order-2 text-13 text-secondary">{label}</dt>
+      <dd className="break-words text-24 font-semibold text-primary tabular-nums sm:text-32">
+        {value}
+      </dd>
     </div>
   );
 }
@@ -329,15 +380,19 @@ export function Workload({
   const { backlog, recallEstimate: recall } = data;
   return (
     <section className="flex flex-col gap-12" aria-label={t('progress.forecast')}>
-      <h2 className="text-20 font-medium text-primary">{t('progress.forecast')}</h2>
+      <div className="flex items-baseline justify-between gap-8">
+        <h2 className="text-20 font-semibold text-primary">{t('progress.forecast')}</h2>
+        {selected && hasReviews && (
+          <time dateTime={selected.date} className="text-14 text-accent">
+            {currentDay === 0 ? t('today.title') : dates.format(new Date(selected.date))}
+          </time>
+        )}
+      </div>
       <Card className="flex flex-col gap-16">
         {selected && hasReviews ? (
           <>
             <div aria-live="polite" className="flex flex-col gap-12">
-              <strong className="text-15 font-semibold text-primary">
-                {currentDay === 0 ? t('today.title') : dates.format(new Date(selected.date))}
-              </strong>
-              <dl className="grid grid-cols-2 gap-12">
+              <dl key={selected.date} className="neu-fade-in grid grid-cols-2 gap-12">
                 <div className="flex flex-col gap-4">
                   <dt className="flex items-center gap-8 text-13 text-secondary">
                     <span aria-hidden="true" className="size-8 shrink-0 bg-accent" />
@@ -364,8 +419,9 @@ export function Workload({
             <div
               role="group"
               aria-label={t('progress.forecastHelp')}
-              className="relative grid grid-cols-7 gap-4"
+              className="relative -mx-8 grid grid-cols-7"
             >
+              <DayHighlight index={currentDay} />
               <span
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-x-0 top-8 h-96 border-b border-subtle"
@@ -386,18 +442,18 @@ export function Workload({
                     aria-label={label}
                     aria-pressed={index === currentDay}
                     onClick={() => setOffset(index)}
-                    className="relative flex min-w-0 flex-col items-center gap-8 rounded-8 py-8 text-13 text-secondary hover:bg-raised focus-visible:outline-offset-[-2px] aria-pressed:bg-fill-accent-quiet aria-pressed:font-semibold aria-pressed:text-accent"
+                    className="relative flex min-w-0 flex-col items-center gap-8 rounded-12 py-8 text-13 text-secondary hover:text-primary focus-visible:outline-offset-[-2px] aria-pressed:font-semibold aria-pressed:text-accent"
                   >
                     <span
                       aria-hidden="true"
                       className="flex h-96 w-full items-end justify-center gap-4 px-4"
                     >
                       <span
-                        className="w-full max-w-16 rounded-t-[4px] bg-accent"
+                        className="w-full max-w-12 rounded-t-[4px] bg-accent"
                         style={{ height: `${(100 * day.minutes) / max}%` }}
                       />
                       <span
-                        className={`w-full max-w-16 rounded-t-[4px] border border-b-0 border-secondary bg-fill-neutral ${day.plannedMinutes === 0 ? 'invisible' : ''}`}
+                        className={`w-full max-w-12 rounded-t-[4px] border border-b-0 border-secondary bg-fill-neutral ${day.plannedMinutes === 0 ? 'invisible' : ''}`}
                         style={{ height: `${(100 * day.plannedMinutes) / max}%` }}
                       />
                     </span>
@@ -414,7 +470,7 @@ export function Workload({
           <Disclosure
             quiet
             title={t('progress.forecastDetails')}
-            className="border-t border-subtle"
+            className="-mb-8 border-t border-subtle"
           >
             <div className="flex flex-col gap-12 pb-8 text-15 text-secondary">
               {backlog.overdueCards > 0 || backlog.clearedToday > 0 ? (
