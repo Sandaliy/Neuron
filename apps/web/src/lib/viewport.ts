@@ -1,3 +1,5 @@
+import { captureKeyboardMotion } from './keyboard-motion';
+
 /** The measured visual viewport is shared by the app's keyboard-aware surfaces. */
 const KEYBOARD_INSET = '--keyboard-inset';
 const VIEWPORT_HEIGHT = '--visual-viewport-height';
@@ -46,7 +48,13 @@ export function trackViewport(): () => void {
     const measuredHeight = normalScale ? Math.round(visual.height) : layoutHeight;
     if (measuredHeight <= 0) return;
     const loss = layoutHeight - measuredHeight;
-    if (ios && normalScale && open && measuredHeight > height) {
+    if (
+      ios &&
+      normalScale &&
+      open &&
+      measuredHeight > height &&
+      !document.querySelector('[data-dialog-band][data-state="closed"]')
+    ) {
       if (expansion?.height !== measuredHeight) expansion = { height: measuredHeight, since: now };
       if (now - expansion.since < HANDOFF_MS) {
         schedule();
@@ -65,6 +73,8 @@ export function trackViewport(): () => void {
     const nextTop = nextOpen ? Math.min(loss, Math.max(0, Math.round(visual.offsetTop))) : 0;
     const nextInset = nextOpen ? Math.max(0, loss - nextTop) : 0;
     const resized = nextOpen !== open || measuredHeight !== height;
+    const move =
+      ios && normalScale && resized && (open || nextOpen) ? captureKeyboardMotion(top) : undefined;
     if (nextOpen !== open || root.dataset['keyboard'] === undefined)
       root.dataset['keyboard'] = nextOpen ? 'open' : 'closed';
     if (measuredHeight !== height) root.style.setProperty(VIEWPORT_HEIGHT, `${measuredHeight}px`);
@@ -75,8 +85,8 @@ export function trackViewport(): () => void {
     top = nextTop;
     inset = nextInset;
 
-    // Let the browser pan first. Recheck a clipped field when its frame
-    // finishes resizing, never on a scroll alone.
+    // Scroll a short editing frame before measuring the animation endpoint.
+    // Document fields still wait for the browser to finish its own pan.
     if (focusChanged || resized) {
       window.cancelAnimationFrame(reveal);
       clearTimeout(documentReveal);
@@ -85,10 +95,12 @@ export function trackViewport(): () => void {
           if (focused === document.activeElement && Math.round(visual.height) === measuredHeight)
             revealFocused(focused, top, height);
         };
-        if (focused.closest(SCROLLER)) reveal = window.requestAnimationFrame(check);
-        else documentReveal = setTimeout(check, HANDOFF_MS);
+        if (!focused.closest(SCROLLER)) documentReveal = setTimeout(check, HANDOFF_MS);
+        else if (move) check();
+        else reveal = window.requestAnimationFrame(check);
       }
     }
+    move?.(top);
     if (!open || editing || focusChanged || resized) {
       clearTimeout(staleBlur);
       if (open && !editing) {
@@ -119,19 +131,6 @@ export function trackViewport(): () => void {
     settle();
   }
 
-  function onFrameEnd(event: TransitionEvent) {
-    const editor = document.activeElement;
-    if (
-      open &&
-      isEditor(editor) &&
-      event.propertyName === 'height' &&
-      event.target instanceof HTMLElement &&
-      event.target.matches('[data-dialog-band], [data-shell-content]') &&
-      event.target.contains(editor)
-    )
-      revealFocused(editor, top, height);
-  }
-
   measure();
   const listeners = new AbortController();
   const options = { signal: listeners.signal, passive: true };
@@ -152,7 +151,6 @@ export function trackViewport(): () => void {
   document.addEventListener('focusout', onFocus, options);
   if (ios) {
     document.addEventListener('pointerup', focusInPlace, options);
-    document.addEventListener('transitionend', onFrameEnd, options);
   }
 
   return () => {

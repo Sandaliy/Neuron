@@ -4,7 +4,7 @@ Where the project stands now, short enough to read at the start of every session
 and in the domain documents; this file says what is true today and what is next. Rewrite a section when
 it stops being true instead of appending to it.
 
-Last updated: 2026-12-27 (iPhone keyboard acceptance).
+Last updated: 2026-12-29 (iPhone keyboard acceptance).
 
 ## Release
 
@@ -126,9 +126,9 @@ installed-iPhone acceptance.
 
 ## Next
 
-Keyboard work through #117 is on `main`. The owner still sees jumps in Change password and
-clipped prompts in Study. Native keyboard acceptance remains open. Check the scenarios below
-in both Safari and the Home Screen app before signing off on the interaction.
+Keyboard work through #118 is on `main`. The owner confirmed the positions in Study and Change
+password on iPhone. Keyboard motion was choppy and the background flashed when closing the
+dialog. Recheck motion in Safari and the Home Screen app using the scenarios below.
 
 Merged and deployed on 2026-11-10: #98 (the tab pill moves on the press, tab screens preload, and an
 iPhone edge-swipe Back no longer plays the app's own slide over Safari's; the swipe still needs a real
@@ -192,7 +192,8 @@ dropping checks; see "The five-minute CI budget" in `apps/web/tests/README.md`.
 
 - Open Change password twice. Switch fields by tap and by the keyboard arrows. Type until the
   strength message changes, toggle visibility, then dismiss with Done. Check for a single
-  height change and a stable background. Repeat with New deck, registration and two-factor setup.
+  smooth movement and a stable background. Close with the keyboard still up and check that
+  the panel and dimming fade together. Repeat with New deck, registration and two-factor setup.
 - In Study and Practice, type on a two-line question with suggestions on and off. Check the
   prompt, input and actions above the toolbar. Dismiss, reopen, drag off Check and submit with
   Return. Verify the draft survives until submission, then try Undo and the next card.

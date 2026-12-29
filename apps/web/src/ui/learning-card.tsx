@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 
 import { cssDuration } from '../lib/css-duration';
+import { stopKeyboardMotion } from '../lib/keyboard-motion';
 import { motionIsReduced } from '../preferences/motion';
 
 import { Card } from './card';
@@ -101,6 +102,8 @@ export function LearningCard({
       captureLearningReveal(element);
       return;
     }
+    const session = card.closest('[data-typing-session]');
+    if (session) stopKeyboardMotion(session);
     const before = layouts.get(card);
     if (!before || motionIsReduced()) return;
     const styles = getComputedStyle(document.documentElement);

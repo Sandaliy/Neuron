@@ -199,18 +199,17 @@ test.describe('the keyboard', () => {
       return [panel, panel.parentElement!].flatMap((node) =>
         node
           .getAnimations()
-          .filter((animation) => animation.playState === 'running')
           .map((animation) =>
-            node === panel.parentElement && animation instanceof CSSTransition
-              ? animation.transitionProperty
+            node === panel.parentElement && animation.effect instanceof KeyframeEffect
+              ? animation.effect.getKeyframes().map((keyframe) => keyframe.transform)
               : 'unexpected',
           ),
       );
     });
-    // The band may interpolate its height. Never animate the panel or pan offset.
+    // The layout is final immediately. Move the band without resizing it.
     expect(openingAnimations).toEqual(
       (await page.locator('html').getAttribute('data-keyboard-platform')) === 'ios'
-        ? ['height']
+        ? [[expect.stringContaining('translate'), 'none']]
         : [],
     );
     await reportViewport(page, 475, 45);
